@@ -40,7 +40,7 @@ struct PathElement {          // must match GpuPathElement in paths.h (32 bytes)
   float v;
   float lower;
   float upper;
-  uint  is_missing_branch;
+  uint  is_missing_branch;    // on a root, values > 1 are table offsets in bin_segments
 };
 
 struct Params {
@@ -49,7 +49,7 @@ struct Params {
   uint num_cols;
   uint num_groups;
   uint num_bins;              // == bins_per_row in the CUDA code
-  uint rows_per_simdgroup;    // CUDA kRowsPerWarp analogue (host default tuned to 256)
+  uint rows_per_simdgroup;    // CUDA kRowsPerWarp analogue, selected by the host
 };
 
 struct OutputFillParams {     // must match OutputFillParams in metal_host.hpp
@@ -293,9 +293,25 @@ inline void StoreContribution(device float* partials, device const uint* slots,
   if (e.feature_idx >= 0) partials[row * p.num_partials + slots[idx]] = phi;
 }
 
+// For longer uncached paths, move rule selection outside the row loop.
+// This path runs only in the atomic pipeline. The root loads a safe column
+// so all lanes can issue their loads together, then uses the neutral factor.
+template <uint Q, typename Output, typename Parameters>
+inline void IntegrateLongRows(device const float* X, thread const PathElement& e,
+                              thread const ContiguousGroup& g, device Output* out,
+                              constant Parameters& p, ulong row_begin, ulong row_end) {
+  const uint col = uint(max(0, e.feature_idx));
+  for (ulong row = row_begin; row < row_end; ++row) {
+    const float x = X[(row + p.row_offset) * p.num_cols + col];
+    const float o = (EvaluateSplit(e, x) || g.rank == 0) ? 1.0f : 0.0f;
+    const float value = IntegratePath<Q>(g, e.zero_fraction, o);
+    StoreContribution<false>(out, nullptr, p, row, 0, e, value * e.v, g.start + g.rank);
+  }
+}
+
 // Both algorithms use the same path layout, row tiling, split logic and reducers.
 // Template arguments keep the two inner loops in separate Metal pipelines.
-template <bool Quadrature, bool Aggregate, typename Output, typename Parameters>
+template <bool Quadrature, bool Aggregate, bool Cached = false, typename Output, typename Parameters>
 inline void ShapFirstOrderImpl(device const float* X, device const PathElement* elements,
                                device const uint* bin_segments, device Output* out,
                                device const uint* slots, constant Parameters& p, uint tid,
@@ -338,6 +354,39 @@ inline void ShapFirstOrderImpl(device const float* X, device const PathElement* 
 
   const ulong row_begin = ulong(bank) * p.rows_per_simdgroup;
   const ulong row_end = min(row_begin + p.rows_per_simdgroup, ulong(p.num_rows));
+
+  // Short banks have little reuse. Choose once for the entire call so a
+  // partial tile or tail uses the same arithmetic as the other rows.
+  if (Cached && p.rows_per_simdgroup > 4) {
+    const uint table = g.Shfl(e.is_missing_branch, 0);
+    if (table > 1) {
+      // One ballot evaluates all cached paths in the bin. Keep only this
+      // path's feature bits and clear our own to index a proper subset.
+      // Roots never contribute. Uncached paths continue below as a group.
+      if (is_root) return;
+      const uint mask = ((1u << (g.size - 1)) - 1u) & ~(1u << (g.rank - 1));
+      const float hit = (1.0f - zero_fraction) / zero_fraction;
+      #pragma unroll 2
+      for (ulong row = row_begin; row < row_end; ++row) {
+        const float x = X[(row + p.row_offset) * p.num_cols + uint(e.feature_idx)];
+        const bool match = EvaluateSplit(e, x);
+        const uint passed = uint(ulong(simd_ballot(match)));
+        const uint subset = (passed >> (g.start + 1)) & mask;
+        const float integral = as_type<float>(bin_segments[table + subset]);
+        const float value = integral * (match ? hit : -1.0f);
+        StoreContribution<Aggregate>(out, slots, p, row, seg_start + lane, e, value * e.v, lane);
+      }
+      return;
+    }
+    if (g.size > 9) {
+      if (g.size > 17) {
+        IntegrateLongRows<16>(X, e, g, out, p, row_begin, row_end);
+      } else {
+        IntegrateLongRows<8>(X, e, g, out, p, row_begin, row_end);
+      }
+      return;
+    }
+  }
 
   for (ulong row = row_begin; row < row_end; row++) {
     const ulong output_row = row + p.row_offset;
@@ -428,7 +477,7 @@ kernel void quadrature_first_order(
     constant Params& p                  [[buffer(4)]],
     uint tid  [[thread_position_in_grid]],
     uint lane [[thread_index_in_simdgroup]]) {
-  ShapFirstOrderImpl<true, false>(X, elements, bin_segments, phis, nullptr, p, tid, lane);
+  ShapFirstOrderImpl<true, false, true>(X, elements, bin_segments, phis, nullptr, p, tid, lane);
 }
 
 [[max_total_threads_per_threadgroup(256)]]

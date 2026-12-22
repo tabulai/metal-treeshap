@@ -8,6 +8,7 @@
 
 #include "../include/metal_treeshap/paths.h"
 #include "../include/metal_treeshap/preprocess.h"
+#include "../include/metal_treeshap/quadrature.h"
 #include "../reference/reference_shap.h"
 
 using namespace metal_treeshap;
@@ -401,7 +402,51 @@ static int TestStumpAndIntercept() {
   return 0;
 }
 
+static int TestQuadratureCache() {
+  using namespace detail_quadrature;
+  // The three pairs of features have identical covers. Only one whole
+  // three-entry table fits. The prefix must stay usable by older kernels.
+  std::vector<PathElement> raw;
+  for (int id = 0; id < 3; ++id) {
+    raw.push_back(MakeElement(id, -1, 1.0, 1.0f));
+    raw.push_back(MakeElement(id, 0, 0.25, 1.0f));
+    raw.push_back(MakeElement(id, 1, 0.5, 1.0f));
+  }
+  auto pp = Preprocess(raw, 1, 2);
+  const size_t prefix = pp.bin_segments.size();
+  auto packed = pp.PackForGpu();
+  CHECK(PlanTables(packed, prefix, prefix + 2) == prefix);
+  CHECK(PlanTables(packed, prefix, prefix + 5) == prefix + 3);
+  CHECK(packed[0].is_missing_branch <= 1 && packed[3].is_missing_branch <= 1);
+  CHECK(packed[6].is_missing_branch == prefix);
+  auto words = pp.bin_segments;
+  words.resize(prefix + 3);
+  FillTables(packed, 0, packed.size(), words.data());
+  CHECK(std::equal(pp.bin_segments.begin(), pp.bin_segments.end(), words.begin()));
+  // At d=2 the integrals equal the integrands evaluated at t=1/2.
+  CHECK(std::bit_cast<float>(words[prefix]) == 0.0625f);
+  CHECK(std::bit_cast<float>(words[prefix + 1]) == 0.3125f);
+  CHECK(std::bit_cast<float>(words[prefix + 2]) == 0.1875f);
+
+  for (unsigned d : {kMaxCachedDepth, kMaxCachedDepth + 1}) {
+    raw = {MakeElement(0, -1, 1.0, 1.0f)};
+    for (unsigned i = 0; i < d; ++i) raw.push_back(MakeElement(0, i, 0.5, 1.0f));
+    packed = Preprocess(raw, 1, d).PackForGpu();
+    const size_t size = PlanTables(packed, prefix, UINT32_MAX);
+    CHECK(size == prefix + (d <= kMaxCachedDepth ? (1u << d) - 1 : 0));
+    packed = Preprocess(raw, 1, d).PackForGpu();
+    CHECK(PlanTables(packed, UINT32_MAX - 1, SIZE_MAX) == UINT32_MAX - 1);
+    for (float cover : {0.0f, 1e-30f}) {
+      packed[1].zero_fraction = cover;
+      CHECK(PlanTables(packed, prefix, UINT32_MAX) == prefix);
+    }
+  }
+  return 0;
+}
+
 int main() {
+  if (TestQuadratureCache()) return 1;
+  std::printf("quadrature cache ok\n");
   if (TestDedup()) return 1;
   std::printf("dedup ok\n");
   if (TestBinPacking()) return 1;

@@ -53,7 +53,7 @@ struct Options {
   size_t warmups = 3;
   size_t iterations = 15;
   size_t row_limit = 0;
-  uint32_t rows_per_simdgroup = 256;
+  uint32_t rows_per_simdgroup = 0;
   uint32_t threads_per_threadgroup = 256;
   size_t atomic_tile_rows = 0;
   Algorithm algorithm = kDefaultAlgorithm;
@@ -137,7 +137,7 @@ void Usage(const char* program) {
       << "  --warmup N                  unmeasured calls (default 3)\n"
       << "  --iterations N              measured calls (default 15)\n"
       << "  --row-limit N               benchmark first N rows (0 means all)\n"
-      << "  --rows-per-simdgroup N      row-bank size (default 256)\n"
+      << "  --rows-per-simdgroup N      row-bank size (default selected per model)\n"
       << "  --threads-per-threadgroup N 32,64,128,256 (default 256)\n"
       << "  --atomic-tile-rows N        rows/atomic dispatch; 0 means full (default 0)\n"
       << "  --accumulation MODE         atomic|simdgroup|deterministic (default atomic)\n"
@@ -364,7 +364,6 @@ int main(int argc, char** argv) {
                         is_metallib ? Explainer::LibraryKind::kMetallibFile
                                     : Explainer::LibraryKind::kSourceString);
     const double pipeline_s = Seconds(pipeline_start);
-    explainer.set_rows_per_simdgroup(options.rows_per_simdgroup);
     explainer.set_threads_per_threadgroup(options.threads_per_threadgroup);
     explainer.set_atomic_tile_rows(options.atomic_tile_rows);
     explainer.set_deterministic_scratch_budget_bytes(csv::CheckedMul(
@@ -383,6 +382,9 @@ int main(int argc, char** argv) {
     auto model = explainer.Compile(raw_paths, options.num_groups, cols, options.intercepts,
                                    storage, options.algorithm);
     const double model_compile_s = Seconds(model_start);
+    const uint32_t rows_per_sg = options.rows_per_simdgroup
+        ? options.rows_per_simdgroup : model->DefaultRowsPerSimdgroup(accumulation);
+    explainer.set_rows_per_simdgroup(rows_per_sg);
 
     const size_t output_cols = csv::CheckedMul(options.num_groups, cols + 1, "output cols");
     const size_t output_len = csv::CheckedMul(rows, output_cols, "output");
@@ -538,7 +540,7 @@ int main(int argc, char** argv) {
          << "  \"configuration\": {\"kernel\": " << JsonString(options.kernel)
          << ", \"kernel_kind\": " << JsonString(is_metallib ? "metallib" : "source")
          << ", \"algorithm\": " << JsonString(AlgorithmName(options.algorithm))
-         << ", \"rows_per_simdgroup\": " << options.rows_per_simdgroup
+         << ", \"rows_per_simdgroup\": " << rows_per_sg
          << ", \"threads_per_threadgroup\": " << options.threads_per_threadgroup
          << ", \"atomic_tile_rows\": " << options.atomic_tile_rows
          << ", \"accumulation\": " << JsonString(options.accumulation)

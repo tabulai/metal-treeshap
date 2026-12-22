@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
     Explainer explainer(is_lib ? kernel : ReadFile(kernel),
                         is_lib ? Explainer::LibraryKind::kMetallibFile
                                : Explainer::LibraryKind::kSourceString);
-    explainer.set_rows_per_simdgroup(rows_per_sg);
+    if (rows_per_set) explainer.set_rows_per_simdgroup(rows_per_sg);
     explainer.set_threads_per_threadgroup(threads_per_tg);
     explainer.set_atomic_tile_rows(atomic_tile_rows);
     explainer.set_accumulation_mode(accumulation);

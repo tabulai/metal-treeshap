@@ -242,7 +242,7 @@ class MetalTreeExplainer:
         num_features: int,
         intercepts: Iterable[float],
         kernel: str | PathLike[str] | None = None,
-        rows_per_simdgroup: int = 256,
+        rows_per_simdgroup: int | None = None,
         threads_per_threadgroup: int = 256,
         accumulation: str = "atomic",
         model_storage: str = "shared",
@@ -254,6 +254,7 @@ class MetalTreeExplainer:
 
         The default ``algorithm="quadrature"`` uses adaptive Gauss–Legendre
         quadrature. Set ``algorithm="treeshap"`` for the original path weights.
+        Omit ``rows_per_simdgroup`` to select the row count from the model shape.
         """
         if int(num_groups) <= 0 or int(num_features) <= 0:
             raise ValueError("num_groups and num_features must be positive")
@@ -275,9 +276,10 @@ class MetalTreeExplainer:
             is_metallib,
             model_storage,
             algorithm,
+            accumulation,
         )
         native.configure(
-            rows_per_simdgroup=int(rows_per_simdgroup),
+            rows_per_simdgroup=None if rows_per_simdgroup is None else int(rows_per_simdgroup),
             threads_per_threadgroup=int(threads_per_threadgroup),
             accumulation=accumulation,
             deterministic_scratch_mib=int(deterministic_scratch_mib),

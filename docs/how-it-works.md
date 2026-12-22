@@ -77,13 +77,58 @@ $$
 $$
 
 With $d$ distinct features the integrand has degree at most $d-1$. A $q$-point
-Gauss–Legendre rule integrates polynomials through degree $2q-1$. At runtime
-each path uses the smallest available order with $2q \ge d$. Choosing the order
-by degree avoids estimating an error tolerance.
+Gauss–Legendre rule integrates polynomials through degree $2q-1$. Each path uses
+the smallest available order with $2q \ge d$. Choosing the order by degree
+avoids estimating an error tolerance.
 
 | Distinct features after merging | 0 | 1–2 | 3–4 | 5–8 | 9–16 | 17–31 |
 |---|---:|---:|---:|---:|---:|---:|
 | Integration points | 0 | 1 | 2 | 4 | 8 | 16 |
+
+### Cached integrals in the atomic kernel
+
+A fixed path has only two outcomes per feature. Let $S$ be the set of
+features whose splits pass. During model compilation the host evaluates
+one table per eligible path, using the same quadrature order as above.
+
+$$
+B(M) = \sum_k \frac{w_k}{1-t_k}
+       \prod_j \left((1-t_k)z_j + t_k \, \mathbf{1}_{j\in M}\right).
+$$
+
+For feature $i$, choose $M=S\setminus\{i\}$. Its factor is $(1-t_k)z_i$,
+so the denominator cancels and the remaining polynomial still has degree
+at most $d-1$. This gives
+
+$$
+\phi_i = v B(M) \times
+\begin{cases}
+(1-z_i)/z_i & i\in S,\\
+-1 & i\notin S.
+\end{cases}
+$$
+
+The GPU evaluates the splits and uses a single SIMD ballot to capture
+the hit mask for all cached paths in a bin. Each feature lane extracts
+its path mask, clears its own bit, loads one value and accumulates its
+contribution in the same kernel. Clearing a bit makes the full-set entry
+unreachable. All $d$ features share $2^d-1$ FP32 values.
+
+[The host](../include/metal_treeshap/quadrature.h) computes the table
+entries in FP64 from the packed covers. Parallel workers write directly
+into the segment buffer after the original bin boundaries. A root has
+no split, so its unused missing-branch field holds the table offset.
+Values 0 and 1 still select direct integration. This keeps the 32-byte
+element layout and the original kernel bindings.
+
+The cache is bounded to 128 MiB per compiled model and at most 13 distinct
+features per path. Private storage also needs a temporary upload buffer.
+The host skips paths with cover products at or below $10^{-26}$, unsafe
+leaf scaling or insufficient space. Models compiled for the other reducers
+skip table construction entirely. Banks of at most four rows integrate
+directly because there is little reuse across rows.
+
+### Direct integration
 
 One lane handles each feature. At each node $t$ the lanes compute the full
 product once and share it. The lane for $i$ multiplies by the ratio of
@@ -124,7 +169,9 @@ them across calls. Design points worth knowing:
 
 - **Zero-copy I/O**: page-aligned inputs and outputs are wrapped with `bytesNoCopy`;
   the Python layer allocates the result page-aligned so the GPU writes NumPy-owned
-  memory directly, and the output prefill (zeros + bias) runs as a GPU kernel.
+  memory directly. The GPU normally fills the zeros and bias. For atomic
+  quadrature outputs of at most 16 KiB, a host fill avoids a separate GPU
+  dispatch and barrier.
 - **Lazy deterministic metadata**: the deterministic plan and its buffers build on
   first deterministic use, so the default atomic path never pays for them.
 - **No-throw encoding window**: all validation and allocation happens before a

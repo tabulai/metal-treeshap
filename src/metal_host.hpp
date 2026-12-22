@@ -40,6 +40,7 @@
 #if defined(__APPLE__)
 
 #include <Metal/Metal.hpp>
+#include <dispatch/dispatch.h>
 #include <unistd.h>  // getpagesize
 
 #include <algorithm>
@@ -58,6 +59,7 @@
 #include "../include/metal_treeshap/deterministic.h"
 #include "../include/metal_treeshap/paths.h"
 #include "../include/metal_treeshap/preprocess.h"
+#include "../include/metal_treeshap/quadrature.h"
 
 namespace metal_treeshap {
 
@@ -249,7 +251,8 @@ class CompiledModel {
                 const std::vector<PathElement>& raw_paths, size_t num_groups,
                 size_t num_cols, const std::vector<double>& intercepts,
                 ModelStorageMode storage_mode = ModelStorageMode::kShared,
-                Algorithm algorithm = kDefaultAlgorithm)
+                Algorithm algorithm = kDefaultAlgorithm,
+                AccumulationMode initial_mode = AccumulationMode::kAtomic)
       : num_groups_(num_groups), num_cols_(num_cols), storage_mode_(storage_mode) {
     if (!device) throw std::invalid_argument("null Metal device");
     if (algorithm != Algorithm::kTreeShap && algorithm != Algorithm::kQuadrature) {
@@ -350,10 +353,14 @@ class CompiledModel {
       }
 
       std::vector<GpuPathElement> packed = pp.PackForGpu();
+      const size_t boundaries = pp.bin_segments.size();
+      size_t seg_words = quadrature_points_ && initial_mode == AccumulationMode::kAtomic
+          ? detail_quadrature::PlanTables(packed, boundaries,
+                                          device->maxBufferLength() / sizeof(uint32_t))
+          : boundaries;
       const size_t elem_bytes =
           detail_host::CheckedMul(packed.size(), sizeof(GpuPathElement), "elements");
-      const size_t seg_bytes = detail_host::CheckedMul(
-          pp.bin_segments.size(), sizeof(uint32_t), "segments");
+      size_t seg_bytes = detail_host::CheckedMul(seg_words, sizeof(uint32_t), "segments");
       const size_t bias_bytes = detail_host::CheckedMul(
           num_groups, sizeof(float), "bias buffer");
       std::vector<float> bias_f32(num_groups);
@@ -363,35 +370,61 @@ class CompiledModel {
       // Staging buffers also are the final buffers in shared mode. Keeping allocation in
       // guards makes every failure path leak-free. Deterministic slot/cell/chunk buffers
       // are NOT built here — see EnsureDeterministicMetadata.
-      detail_host::OwnGuard<MTL::Buffer> elem_staging(device->newBuffer(
-          packed.data(),
-          elem_bytes,
-          MTL::ResourceStorageModeShared));
-      detail_host::OwnGuard<MTL::Buffer> seg_staging(device->newBuffer(
-          pp.bin_segments.data(),
-          seg_bytes,
-          MTL::ResourceStorageModeShared));
-      // Consumed by the fill_output_bias prefill kernel; tiny and read-only, so shared
-      // storage is right in both model-storage modes.
-      detail_host::OwnGuard<MTL::Buffer> bias_staging(device->newBuffer(
+      using Buffer = detail_host::OwnGuard<MTL::Buffer>;
+      const bool is_private = storage_mode == ModelStorageMode::kPrivate;
+      Buffer elem_staging(device->newBuffer(elem_bytes, MTL::ResourceStorageModeShared));
+      Buffer elem_private(is_private ? device->newBuffer(elem_bytes, MTL::ResourceStorageModePrivate)
+                                     : nullptr);
+      Buffer bias_staging(device->newBuffer(
           bias_f32.data(), bias_bytes, MTL::ResourceStorageModeShared));
-      if (!elem_staging || !seg_staging || !bias_staging) {
-        throw std::runtime_error("model staging-buffer allocation failed");
+      if (!elem_staging || !bias_staging || (is_private && !elem_private)) {
+        throw std::runtime_error("model buffer allocation failed");
       }
 
+      Buffer seg_staging, seg_private;
+      auto allocate_segments = [&] {
+        seg_staging = Buffer(device->newBuffer(seg_bytes, MTL::ResourceStorageModeShared));
+        if (!seg_staging || !is_private) return bool(seg_staging);
+        seg_private = Buffer(device->newBuffer(seg_bytes, MTL::ResourceStorageModePrivate));
+        return bool(seg_private);
+      };
+      if (!allocate_segments()) {
+        // The cache is optional. A memory-constrained device may still fit
+        // the ordinary model. Restore direct-integration flags before upload.
+        if (seg_words == boundaries) throw std::runtime_error("segment buffer allocation failed");
+        seg_staging = Buffer();
+        seg_words = boundaries;
+        seg_bytes = boundaries * sizeof(uint32_t);
+        for (auto& e : packed) {
+          if (e.feature_idx < 0) e.is_missing_branch = 0;
+        }
+        if (!allocate_segments()) throw std::runtime_error("segment buffer allocation failed");
+      }
+      auto* words = static_cast<uint32_t*>(seg_staging->contents());
+      std::copy(pp.bin_segments.begin(), pp.bin_segments.end(), words);
+      if (seg_words > boundaries) {
+        // Fill disjoint tables directly in the staging buffer. dispatch_apply_f
+        // joins before the private blit or any use of the compiled model.
+        constexpr size_t block = 128;
+        auto fill = [&](size_t i) {
+          const size_t first = pp.bin_segments[i * block];
+          const size_t end = pp.bin_segments[std::min((i + 1) * block, num_bins_)];
+          detail_quadrature::FillTables(packed, first, end, words);
+        };
+        if (num_bins_ <= block) {
+          fill(0);
+        } else {
+          dispatch_apply_f((num_bins_ + block - 1) / block, DISPATCH_APPLY_AUTO, &fill,
+                           [](void* ctx, size_t i) { (*static_cast<decltype(fill)*>(ctx))(i); });
+        }
+      }
+
+      std::memcpy(elem_staging->contents(), packed.data(), elem_bytes);
       if (storage_mode == ModelStorageMode::kShared) {
         elements_ = elem_staging.Transfer();
         segments_ = seg_staging.Transfer();
       } else {
         if (!queue) throw std::invalid_argument("null Metal command queue");
-        detail_host::OwnGuard<MTL::Buffer> elem_private(
-            device->newBuffer(elem_bytes, MTL::ResourceStorageModePrivate));
-        detail_host::OwnGuard<MTL::Buffer> seg_private(
-            device->newBuffer(seg_bytes, MTL::ResourceStorageModePrivate));
-        if (!elem_private || !seg_private) {
-          throw std::runtime_error("private model-buffer allocation failed");
-        }
-
         detail_host::ScopedPool pool;
         MTL::CommandBuffer* cmd = queue->commandBuffer();
         if (!cmd) throw std::runtime_error("failed to create model-upload command buffer");
@@ -443,6 +476,15 @@ class CompiledModel {
   size_t num_cols() const { return num_cols_; }
   size_t num_bins() const { return num_bins_; }
   size_t quadrature_points() const { return quadrature_points_; }
+  uint32_t DefaultRowsPerSimdgroup(AccumulationMode mode) const {
+    if (quadrature_points_ && mode == AccumulationMode::kAtomic) {
+      // Expose more parallelism for tiny models. For wide outputs, limit the
+      // working set of concurrently updated rows to improve cache locality.
+      if (num_bins_ <= 64) return 16;
+      if (num_groups_ * (num_cols_ + 1) >= 4096) return 32;
+    }
+    return 256;
+  }
   bool empty() const { return elements_ == nullptr; }
   const std::vector<double>& bias() const { return bias_; }
   MTL::Buffer* elements() const { return elements_; }
@@ -769,8 +811,15 @@ class Explainer {
                                          ModelStorageMode storage_mode =
                                              ModelStorageMode::kShared,
                                          Algorithm algorithm = kDefaultAlgorithm) {
+    // A later mode change remains valid. Models compiled for the other
+    // reducers use direct integration if switched to atomic mode.
+    AccumulationMode mode;
+    {
+      std::lock_guard<std::mutex> lock(mu_);
+      mode = accumulation_mode_;
+    }
     return std::make_unique<CompiledModel>(device_, queue_, raw_paths, num_groups, num_cols,
-                                           intercepts, storage_mode, algorithm);
+                                           intercepts, storage_mode, algorithm, mode);
   }
 
   // phis_out: num_rows * num_groups * (num_cols + 1) floats, fully written (bias +
@@ -787,7 +836,6 @@ class Explainer {
                          float* phis_out, size_t x_capacity_bytes = 0,
                          size_t phis_capacity_bytes = 0) {
     std::lock_guard<std::mutex> lock(mu_);
-    const uint32_t rows_per_sg = rows_per_simdgroup_;  // read under the same mutex
     const uint32_t threads_per_tg = threads_per_threadgroup_;
     const AccumulationMode accumulation = accumulation_mode_;
     const size_t atomic_tile_rows_requested = atomic_tile_rows_;
@@ -805,6 +853,11 @@ class Explainer {
       t.total_s = chr::duration<double>(chr::steady_clock::now() - t0).count();
       return t;  // nothing to write
     }
+    // Clamp to the whole call, never to an individual tile. This preserves
+    // the dispatch geometry and gives the shader a stable bank size.
+    const uint32_t requested = rows_per_simdgroup_ ? rows_per_simdgroup_
+                                                   : model.DefaultRowsPerSimdgroup(accumulation);
+    const uint32_t rows_per_sg = std::min(requested, static_cast<uint32_t>(num_rows));
     if (!X || !phis_out) throw std::invalid_argument("null input/output pointer");
 
     // Bias + intercept prefill is required in every mode.
@@ -870,8 +923,8 @@ class Explainer {
 
     // ---- Output buffer: wrap the caller's page-aligned allocation zero-copy, else
     // the persistent staging buffer. The zeros + bias prefill runs on the GPU
-    // (fill_output_bias) so no CPU pass touches the output before dispatch; outputs
-    // beyond the fill kernel's 32-bit grid fall back to the CPU fill. ----
+    // (fill_output_bias) except for small atomic quadrature outputs and
+    // outputs beyond the fill kernel's 32-bit grid. ----
     MTL::Buffer* phis_wrapped = nullptr;
     size_t phis_wrap_bytes = 0;
     if ((reinterpret_cast<uintptr_t>(phis_out) % page) == 0) {
@@ -894,8 +947,11 @@ class Explainer {
       EnsureCapacity(&phis_buf_, phis_bytes);
       out_buf = phis_buf_;
     }
-    const bool gpu_prefill =
-        phis_len <= std::numeric_limits<uint32_t>::max();  // fill kernel tid is 32-bit
+    // A tiny shared output is cheaper to initialize here than to dispatch a
+    // separate fill kernel and barrier. Aliased inputs have already been staged.
+    const bool small_output = model.quadrature_points() && accumulation == AccumulationMode::kAtomic
+                              && phis_bytes <= 16 * 1024;
+    const bool gpu_prefill = !small_output && phis_len <= std::numeric_limits<uint32_t>::max();
     if (!gpu_prefill) fill_bias(static_cast<float*>(out_buf->contents()));
 
     // ---- Dispatch geometry: every throwing check runs BEFORE the encoder opens ----
@@ -1258,7 +1314,7 @@ class Explainer {
   MTL::Buffer* deterministic_partials_buf_ = nullptr;
   MTL::Buffer* deterministic_chunk_sums_buf_ = nullptr;
   // M4 Max Phase-2 tuning selected 256 for large ensembles; callers can retune.
-  uint32_t rows_per_simdgroup_ = 256;
+  uint32_t rows_per_simdgroup_ = 0;  // model default until the caller overrides it
   uint32_t threads_per_threadgroup_ = 256;
   AccumulationMode accumulation_mode_ = AccumulationMode::kAtomic;
   size_t atomic_tile_rows_ = 0;  // 0 = full batch in one dispatch

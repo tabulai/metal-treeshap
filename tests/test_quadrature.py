@@ -44,15 +44,17 @@ def _exhaustive_shap(paths, intercepts, X):
     """Evaluate all coalitions directly on the unmerged edges of a small model."""
     rows, n = X.shape
     scores = np.tile(intercepts, (1 << n, rows, 1))
-    for mask in range(1 << n):
-        for group, value, edges in paths:
+    for group, value, edges in paths:
+        splits = []
+        for f, z, lo, hi, missing in edges:
+            x = X[:, f]
+            # +inf follows an interval with an unbounded upper end.
+            hit = (lo <= x) & ((x < hi) | (hi == inf))
+            splits.append((1 << f, z, np.where(np.isnan(x), missing, hit)))
+        for mask in range(1 << n):
             contribution = np.full(rows, value, dtype=np.float64)
-            for f, z, lo, hi, missing in edges:
-                x = X[:, f]
-                if mask & (1 << f):
-                    contribution *= np.where(np.isnan(x), missing, (lo <= x) & (x < hi))
-                else:
-                    contribution *= z
+            for bit, z, hit in splits:
+                contribution *= hit if mask & bit else z
             scores[mask, :, group] += contribution
     out = np.zeros((rows, len(intercepts), n + 1))
     out[:, :, -1] = scores[0]
@@ -77,6 +79,8 @@ class QuadratureTests(unittest.TestCase):
             (5, 4),
             (8, 4),
             (9, 8),
+            (13, 8),
+            (14, 8),
             (16, 8),
             (17, 16),
             (31, 16),
@@ -91,9 +95,13 @@ class QuadratureTests(unittest.TestCase):
                     algorithm="quadrature",
                 )
                 self.assertEqual(model.quadrature_points, points)
-                row = model(np.zeros((1, depth), dtype=np.float32))[0]
-                np.testing.assert_allclose(row[:-1], (1 - z**depth) / depth, atol=1e-6)
-                self.assertAlmostEqual(row[-1], z**depth, places=7)
+                X = np.zeros((9, depth), dtype=np.float32)
+                for rows in (1, len(X)):
+                    values = model(X[:rows])
+                    np.testing.assert_allclose(
+                        values[:, :-1], (1 - z**depth) / depth, atol=1e-6
+                    )
+                    np.testing.assert_allclose(values[:, -1], z**depth, atol=1e-7)
 
     def test_mixed_paths_against_all_coalitions(self):
         # Repeated splits on feature 0 give four distinct features on the
@@ -180,6 +188,53 @@ class QuadratureTests(unittest.TestCase):
             actual = model(X)
             np.testing.assert_array_equal(actual, explicit(X))
             np.testing.assert_allclose(actual, expected, atol=1e-6)
+
+    def test_atomic_subset_tables_all_masks(self):
+        # One full and one partial bin. The repeated split leaves 10 distinct
+        # features, so the first path exercises every mask for the 8-point rule.
+        paths = []
+        for i, depth in enumerate((10, 9, 7, 5, 4, 2)):
+            lo, hi = (-inf, 0) if i % 2 else (0, inf)
+            edges = [
+                ((j + i) % 10, (j + 1) / (depth + 1), lo, hi, j % 2 == 0)
+                for j in range(depth)
+            ]
+            if i == 0:
+                edges.append((2, 0.75, -inf, 1, False))
+            paths.append((i % 2, (-1.0) ** i / (i + 1), edges))
+        masks = np.arange(1024)[:, None] & (1 << np.arange(10))
+        special = np.full((3, 10), [[np.nan], [-inf], [inf]])
+        X = np.vstack((np.where(masks, 0, -1), special)).astype(np.float32)
+        intercepts = [0.25, -0.5]
+        expected = _exhaustive_shap(paths, intercepts, X)
+        for storage, tile in (("shared", 0), ("private", 257)):
+            with self.subTest(storage=storage):
+                model = MetalTreeExplainer.from_paths(
+                    _records(paths),
+                    num_features=10,
+                    num_groups=2,
+                    intercepts=intercepts,
+                    model_storage=storage,
+                    atomic_tile_rows=tile,
+                )
+                for n in (31, 32, 33, len(X)):
+                    np.testing.assert_allclose(model(X[:n]), expected[:n], atol=2e-6)
+
+    def test_atomic_subset_fallback(self):
+        # Adjacent bins include a depth-14 path, a zero cover, a tiny cover
+        # product and eligible paths. Deterministic mode integrates directly.
+        paths = []
+        for i, z in enumerate((0.75, 0.5, 0.0, 0.25, 1e-39, 0.375, 0.625, 0.875)):
+            depth = 14 if i == 0 else 10
+            edges = [(j, z if j == 0 else 0.5, 0, inf, False) for j in range(depth)]
+            paths.append((i % 2, 1.0 / (i + 1), edges))
+        X = np.vstack((-np.eye(14), np.zeros(14))).astype(np.float32)
+        options = dict(num_features=14, num_groups=2, intercepts=[0, 0])
+        model = MetalTreeExplainer.from_paths(_records(paths), **options)
+        reference = MetalTreeExplainer.from_paths(
+            _records(paths), accumulation="deterministic", **options
+        )
+        np.testing.assert_allclose(model(X), reference(X), atol=2e-6)
 
     def test_xgboost_fixture_and_default(self):
         fixture = ROOT / "tests" / "fixtures" / "multiclass-3"

@@ -9,6 +9,7 @@
 
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
+#include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 
 #include <unistd.h>  // getpid, getpagesize
@@ -20,6 +21,7 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -68,7 +70,7 @@ class NativeExplainer {
                   size_t num_groups, size_t num_features,
                   Input1D<double> intercepts, const std::string& kernel_spec,
                   bool kernel_is_metallib, const std::string& model_storage,
-                  const std::string& algorithm) {
+                  const std::string& algorithm, const std::string& accumulation) {
     const auto method = ParseAlgorithm(algorithm);
     if (num_groups == 0 || num_features == 0) {
       throw std::invalid_argument("num_groups and num_features must be positive");
@@ -114,11 +116,12 @@ class NativeExplainer {
     explainer_ = std::make_unique<Explainer>(
         kernel_spec, kernel_is_metallib ? Explainer::LibraryKind::kMetallibFile
                                         : Explainer::LibraryKind::kSourceString);
+    explainer_->set_accumulation_mode(ParseAccumulation(accumulation));
     model_ = explainer_->Compile(paths, num_groups, num_features, intercept_values,
                                  ParseStorage(model_storage), method);
   }
 
-  void Configure(uint32_t rows_per_simdgroup, uint32_t threads_per_threadgroup,
+  void Configure(std::optional<uint32_t> rows_per_simdgroup, uint32_t threads_per_threadgroup,
                  const std::string& accumulation, size_t deterministic_scratch_mib,
                  size_t atomic_tile_rows) {
     EnsureSameProcess();
@@ -129,7 +132,8 @@ class NativeExplainer {
     const size_t scratch_bytes = CheckedMul(
         deterministic_scratch_mib, size_t{1024 * 1024}, "deterministic scratch");
     nb::gil_scoped_release release;  // the setters wait on the Explain mutex
-    explainer_->set_rows_per_simdgroup(rows_per_simdgroup);
+    explainer_->set_rows_per_simdgroup(
+        rows_per_simdgroup.value_or(model_->DefaultRowsPerSimdgroup(mode)));
     explainer_->set_threads_per_threadgroup(threads_per_threadgroup);
     explainer_->set_accumulation_mode(mode);
     explainer_->set_deterministic_scratch_budget_bytes(scratch_bytes);
@@ -230,14 +234,14 @@ NB_MODULE(_native, module) {
                     Input1D<float>, Input1D<float>, Input1D<uint8_t>,
                     Input1D<double>, Input1D<float>, size_t, size_t,
                     Input1D<double>, const std::string&, bool,
-                    const std::string&, const std::string&>(),
+                    const std::string&, const std::string&, const std::string&>(),
            "path_idx"_a, "feature_idx"_a, "group"_a, "lower"_a, "upper"_a,
            "is_missing"_a, "zero_fraction"_a, "leaf"_a, "num_groups"_a,
            "num_features"_a, "intercepts"_a, "kernel_spec"_a,
            "kernel_is_metallib"_a, "model_storage"_a,
-           "algorithm"_a = AlgorithmName(kDefaultAlgorithm))
+           "algorithm"_a = AlgorithmName(kDefaultAlgorithm), "accumulation"_a = "atomic")
       .def("configure", &NativeExplainer::Configure,
-           "rows_per_simdgroup"_a = 256,
+           "rows_per_simdgroup"_a = nb::none(),
            "threads_per_threadgroup"_a = 256,
            "accumulation"_a = "atomic",
            "deterministic_scratch_mib"_a = 256,

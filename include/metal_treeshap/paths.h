@@ -67,7 +67,7 @@ struct GpuPathElement {
   float v;
   float feature_lower_bound;
   float feature_upper_bound;
-  uint32_t is_missing_branch;
+  uint32_t is_missing_branch;  // on a compiled root only, values > 1 index a quadrature table
 };
 static_assert(sizeof(GpuPathElement) == 32, "GPU struct layout must match MSL");
 static_assert(alignof(GpuPathElement) == 4, "GPU struct layout must match MSL");
