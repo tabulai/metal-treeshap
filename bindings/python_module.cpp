@@ -67,7 +67,9 @@ class NativeExplainer {
                   Input1D<double> zero_fraction, Input1D<float> leaf,
                   size_t num_groups, size_t num_features,
                   Input1D<double> intercepts, const std::string& kernel_spec,
-                  bool kernel_is_metallib, const std::string& model_storage) {
+                  bool kernel_is_metallib, const std::string& model_storage,
+                  const std::string& algorithm) {
+    const auto method = ParseAlgorithm(algorithm);
     if (num_groups == 0 || num_features == 0) {
       throw std::invalid_argument("num_groups and num_features must be positive");
     }
@@ -113,7 +115,7 @@ class NativeExplainer {
         kernel_spec, kernel_is_metallib ? Explainer::LibraryKind::kMetallibFile
                                         : Explainer::LibraryKind::kSourceString);
     model_ = explainer_->Compile(paths, num_groups, num_features, intercept_values,
-                                 ParseStorage(model_storage));
+                                 ParseStorage(model_storage), method);
   }
 
   void Configure(uint32_t rows_per_simdgroup, uint32_t threads_per_threadgroup,
@@ -196,6 +198,7 @@ class NativeExplainer {
   }
 
   size_t num_bins() const { return model_->num_bins(); }
+  size_t quadrature_points() const { return model_->quadrature_points(); }
   std::string storage_mode() const {
     return model_->storage_mode() == ModelStorageMode::kPrivate ? "private" : "shared";
   }
@@ -227,11 +230,12 @@ NB_MODULE(_native, module) {
                     Input1D<float>, Input1D<float>, Input1D<uint8_t>,
                     Input1D<double>, Input1D<float>, size_t, size_t,
                     Input1D<double>, const std::string&, bool,
-                    const std::string&>(),
+                    const std::string&, const std::string&>(),
            "path_idx"_a, "feature_idx"_a, "group"_a, "lower"_a, "upper"_a,
            "is_missing"_a, "zero_fraction"_a, "leaf"_a, "num_groups"_a,
            "num_features"_a, "intercepts"_a, "kernel_spec"_a,
-           "kernel_is_metallib"_a, "model_storage"_a)
+           "kernel_is_metallib"_a, "model_storage"_a,
+           "algorithm"_a = AlgorithmName(kDefaultAlgorithm))
       .def("configure", &NativeExplainer::Configure,
            "rows_per_simdgroup"_a = 256,
            "threads_per_threadgroup"_a = 256,
@@ -243,5 +247,6 @@ NB_MODULE(_native, module) {
       .def("trim_buffers", &NativeExplainer::TrimBuffers)
       .def_prop_ro("last_timings", &NativeExplainer::LastTimings)
       .def_prop_ro("num_bins", &NativeExplainer::num_bins)
+      .def_prop_ro("quadrature_points", &NativeExplainer::quadrature_points)
       .def_prop_ro("storage_mode", &NativeExplainer::storage_mode);
 }

@@ -12,7 +12,7 @@ text dump lacks:
   * sum_hessian          — node cover; zero_fraction = cover(child)/cover(parent)
   * default_left         — missing-value branch per node
   * weight_drop          — DART tree weights (leaf values are scaled by these),
-                           including XGBoost 3.3+'s flattened ``name=gbtree`` layout
+                           in the DART wrapper, beside model (3.3), or inside it (3.4+)
   * categories_nodes     — categorical splits (explicitly rejected: not yet supported)
   * base_score           — model intercept; scalar in xgboost <= 3.0, may be vector-valued
                            in 3.1+ — both are handled, returned per output group in
@@ -186,13 +186,12 @@ def extract_model(source) -> ExtractedModel:
         has_dropout_weights = True
         booster_name = "dart"
     elif serialized_booster_name == "gbtree":
-        # XGBoost 3.3 removed the DART wrapper.  A tree booster configured with
-        # dropout now serializes as ``name=gbtree`` with ``weight_drop`` beside
-        # ``model``.  Presence of that vector, not the name alone, distinguishes
-        # dropout from an ordinary gbtree model.
+        # XGBoost 3.3 places weight_drop beside model, 3.4+ inside it.
+        # Match GBTree::LoadModel's precedence for legacy outer weights.
         inner = gb["model"]
-        raw_weight_drop = gb.get("weight_drop")
-        has_dropout_weights = "weight_drop" in gb
+        weights = gb if "weight_drop" in gb else inner
+        raw_weight_drop = weights.get("weight_drop")
+        has_dropout_weights = "weight_drop" in weights
         booster_name = "dart" if has_dropout_weights else "gbtree"
     else:
         raise NotImplementedError(f"unsupported booster type: {serialized_booster_name!r} "

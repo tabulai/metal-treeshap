@@ -926,6 +926,7 @@ print(json.dumps({'schema':'metal_treeshap.phase2.benchmark.v1','status':'ok',
 'workload':{'source_rows':rows,'rows':rows,'cols':cols,'groups':int(a[2]),
 'raw_path_elements':4,'packed_bins':1},
 'configuration':{'rows_per_simdgroup':int(v('--rows-per-simdgroup')),
+'algorithm':v('--algorithm'),
 'threads_per_threadgroup':int(v('--threads-per-threadgroup')),
 'accumulation':v('--accumulation'),'model_storage':v('--model-storage'),
 'deterministic_scratch_mib':int(v('--deterministic-scratch-mib')),
@@ -977,9 +978,13 @@ print(json.dumps({'schema':'metal_treeshap.phase2.benchmark.v1','status':'ok',
         assert tiles == [0, 256, 512, 1024, 2048, 4096]
         assert len(result["results"]) == 7
         assert all(
+            item["native"]["configuration"]["algorithm"] == "quadrature"
+            for item in result["results"]
+        )
+        assert all(
             item["power"]["status"] == "unavailable" for item in result["results"]
         )
-        checks += 3
+        checks += 4
 
         # phase2_schema.json is enforced, not decorative: every embedded native result
         # must validate against its native_result branch, and the runner's validator

@@ -43,6 +43,7 @@ def check_atomic_stats_do_not_force_deterministic_plan(
         capture_output=True,
     )
     assert result.returncode == 0, (result.stdout, result.stderr)
+    assert "algorithm=quadrature quadrature_points=16" in result.stderr, result.stderr
     partials = re.search(r"deterministic_partials_per_row=(\d+)", result.stderr)
     assert partials and int(partials.group(1)) > 0, result.stderr
     assert "deterministic_active_cells=unavailable" in result.stderr, result.stderr
@@ -104,6 +105,9 @@ def main() -> None:
         # Intercepts are REQUIRED (the host API contract): omitting them used to
         # silently assume zeros and hide real bias errors.
         expect_failure([cli, paths, matrix, "1", output], "usage:")
+        expect_failure(base + ["--algorithm", "other"], "algorithm must be")
+        expect_failure(base + ["--algorithm", "quadrature", "--algorithm", "treeshap"],
+                       "specified more than once")
         expect_failure(base + ["--rows-per-simdgroup", "0"],
                        "rows_per_simdgroup must be > 0")
         expect_failure(base + ["--rows-per-simdgroup", "7junk"],
@@ -135,7 +139,7 @@ def main() -> None:
         check_atomic_stats_do_not_force_deterministic_plan(cli, output)
         check_root_only_stats_are_known_zero(cli, td)
 
-    print("ALL 16 METAL CLI VALIDATION TESTS PASSED")
+    print("ALL METAL CLI VALIDATION TESTS PASSED")
 
 
 if __name__ == "__main__":

@@ -44,6 +44,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cstring>
 #include <limits>
@@ -86,6 +87,19 @@ struct DeterministicKernelParams {  // must match DeterministicParams in treesha
   uint32_t num_active_cells;
   uint32_t num_chunks;
 };
+
+enum class Algorithm { kTreeShap, kQuadrature };
+inline constexpr Algorithm kDefaultAlgorithm = Algorithm::kQuadrature;
+
+inline constexpr const char* AlgorithmName(Algorithm algorithm) {
+  return algorithm == Algorithm::kQuadrature ? "quadrature" : "treeshap";
+}
+
+inline Algorithm ParseAlgorithm(const std::string& value) {
+  if (value == "quadrature") return Algorithm::kQuadrature;
+  if (value == "treeshap") return Algorithm::kTreeShap;
+  throw std::invalid_argument("algorithm must be 'quadrature' or 'treeshap'");
+}
 
 enum class AccumulationMode : uint32_t {
   kAtomic = 0,
@@ -206,6 +220,22 @@ class OwnGuard {
   T* p_;
 };
 
+inline OwnGuard<MTL::ComputePipelineState> MakePipeline(MTL::Device* device,
+                                                        MTL::Library* library,
+                                                        const char* name) {
+  auto* fn_name = NS::String::string(name, NS::UTF8StringEncoding);
+  OwnGuard<MTL::Function> fn_g(library->newFunction(fn_name));
+  if (!fn_g) throw std::runtime_error(std::string("kernel '") + name + "' not found");
+  NS::Error* error = nullptr;
+  OwnGuard<MTL::ComputePipelineState> result(
+      device->newComputePipelineState(fn_g.get(), &error));
+  if (!result) {
+    throw std::runtime_error(AppendNsError(
+        std::string("failed to create pipeline state for '") + name + "'", error));
+  }
+  return result;
+}
+
 }  // namespace detail_host
 
 // All O(model) state, built once and reused across Explain calls. Immutable after
@@ -218,9 +248,13 @@ class CompiledModel {
   CompiledModel(MTL::Device* device, MTL::CommandQueue* queue,
                 const std::vector<PathElement>& raw_paths, size_t num_groups,
                 size_t num_cols, const std::vector<double>& intercepts,
-                ModelStorageMode storage_mode = ModelStorageMode::kShared)
+                ModelStorageMode storage_mode = ModelStorageMode::kShared,
+                Algorithm algorithm = kDefaultAlgorithm)
       : num_groups_(num_groups), num_cols_(num_cols), storage_mode_(storage_mode) {
     if (!device) throw std::invalid_argument("null Metal device");
+    if (algorithm != Algorithm::kTreeShap && algorithm != Algorithm::kQuadrature) {
+      throw std::invalid_argument("invalid TreeSHAP algorithm");
+    }
     if (storage_mode != ModelStorageMode::kShared &&
         storage_mode != ModelStorageMode::kPrivate) {
       throw std::invalid_argument("invalid model storage mode");
@@ -241,6 +275,17 @@ class CompiledModel {
     }
 
     Preprocessed pp = Preprocess(raw_paths, num_groups, num_cols);  // validates paths
+    if (algorithm == Algorithm::kQuadrature) {
+      // The GPU selects the order for each path. Report the maximum after merging
+      // duplicate splits. Paths consisting of just a root require no integration.
+      static_assert(kBinLimit == 32, "check Metal quadrature orders if path capacity changes");
+      size_t depth = 0, max_depth = 0;
+      for (const auto& e : pp.elements) {
+        depth = e.IsRoot() ? 0 : depth + 1;
+        max_depth = std::max(depth, max_depth);
+      }
+      if (max_depth) quadrature_points_ = std::bit_ceil((max_depth + 1) / 2);
+    }
     num_bins_ = pp.num_bins;
     detail_host::CheckU32(num_bins_, "num_bins");
     // Per-row output traffic implied by each strategy. The baseline writes once per
@@ -397,6 +442,7 @@ class CompiledModel {
   size_t num_groups() const { return num_groups_; }
   size_t num_cols() const { return num_cols_; }
   size_t num_bins() const { return num_bins_; }
+  size_t quadrature_points() const { return quadrature_points_; }
   bool empty() const { return elements_ == nullptr; }
   const std::vector<double>& bias() const { return bias_; }
   MTL::Buffer* elements() const { return elements_; }
@@ -558,6 +604,7 @@ class CompiledModel {
   }
 
   size_t num_groups_, num_cols_, num_bins_ = 0;
+  size_t quadrature_points_ = 0;
   std::vector<double> bias_;  // path bias + intercept, fp64, per group
   MTL::Device* device_ = nullptr;        // retained for the deferred build
   MTL::CommandQueue* queue_ = nullptr;   // retained; non-null for private storage
@@ -667,17 +714,7 @@ class Explainer {
         }
       }
       auto make_pipeline = [&](MTL::Library* library, const char* name) {
-        auto* fn_name = NS::String::string(name, NS::UTF8StringEncoding);
-        detail_host::OwnGuard<MTL::Function> fn_g(library->newFunction(fn_name));
-        if (!fn_g) throw std::runtime_error(std::string("kernel '") + name + "' not found");
-        error = nullptr;
-        detail_host::OwnGuard<MTL::ComputePipelineState> result(
-            device_g->newComputePipelineState(fn_g.get(), &error));
-        if (!result) {
-          throw std::runtime_error(detail_host::AppendNsError(
-              std::string("failed to create pipeline state for '") + name + "'", error));
-        }
-        return result;
+        return detail_host::MakePipeline(device_g.get(), library, name);
       };
       pso_g = make_pipeline(lib_g.get(), "shap_first_order");
       simdgroup_pso_g = make_pipeline(lib_g.get(), "shap_first_order_simdgroup");
@@ -687,6 +724,7 @@ class Explainer {
           make_pipeline(precise_lib_g.get(), "reduce_partials_chunks");
       cell_reduce_pso_g =
           make_pipeline(precise_lib_g.get(), "reduce_chunks_serial");
+      library_ = std::move(lib_g);
     }
     if (pso_g->threadExecutionWidth() != 32 ||
         simdgroup_pso_g->threadExecutionWidth() != 32) {
@@ -729,9 +767,10 @@ class Explainer {
                                          size_t num_groups, size_t num_cols,
                                          const std::vector<double>& intercepts,
                                          ModelStorageMode storage_mode =
-                                             ModelStorageMode::kShared) {
+                                             ModelStorageMode::kShared,
+                                         Algorithm algorithm = kDefaultAlgorithm) {
     return std::make_unique<CompiledModel>(device_, queue_, raw_paths, num_groups, num_cols,
-                                           intercepts, storage_mode);
+                                           intercepts, storage_mode, algorithm);
   }
 
   // phis_out: num_rows * num_groups * (num_cols + 1) floats, fully written (bias +
@@ -779,14 +818,9 @@ class Explainer {
       }
     };
 
-    if (model.empty()) {  // zero-work model (no paths): bias-only, no Metal calls
+    if (model.deterministic_num_partials() == 0) {
+      // Empty and root-only models have no features to attribute in any mode.
       fill_bias(phis_out);
-      t.total_s = chr::duration<double>(chr::steady_clock::now() - t0).count();
-      return t;
-    }
-    if (accumulation == AccumulationMode::kDeterministic &&
-        model.deterministic_num_partials() == 0) {
-      fill_bias(phis_out);  // root-only models have bias but no feature contributions
       t.total_s = chr::duration<double>(chr::steady_clock::now() - t0).count();
       return t;
     }
@@ -887,6 +921,7 @@ class Explainer {
     };
 
     const bool deterministic = accumulation == AccumulationMode::kDeterministic;
+    auto* contribution_pso = ContributionPipeline(model, accumulation);
     size_t tile_rows = num_rows;
     size_t det_partials = 0, det_active_cells = 0, det_chunks = 0;
     if (!deterministic) {
@@ -981,9 +1016,7 @@ class Explainer {
     }
 
     if (!deterministic) {
-      enc->setComputePipelineState(accumulation == AccumulationMode::kSimdgroup
-                                       ? simdgroup_pso_
-                                       : pso_);
+      enc->setComputePipelineState(contribution_pso);
       enc->setBuffer(x_buf, 0, 0);
       enc->setBuffer(model.elements(), 0, 1);
       enc->setBuffer(model.segments(), 0, 2);
@@ -1011,7 +1044,7 @@ class Explainer {
             static_cast<uint32_t>(det_active_cells),
             static_cast<uint32_t>(det_chunks)};
 
-        enc->setComputePipelineState(partial_pso_);
+        enc->setComputePipelineState(contribution_pso);
         enc->setBuffer(x_buf, 0, 0);
         enc->setBuffer(model.elements(), 0, 1);
         enc->setBuffer(model.segments(), 0, 2);
@@ -1176,6 +1209,29 @@ class Explainer {
   }
 
  private:
+  // Called under mu_ before encoding. Existing custom kernels and metallibs need
+  // the new entry points only if the caller actually selects quadrature.
+  MTL::ComputePipelineState* ContributionPipeline(const CompiledModel& model,
+                                                   AccumulationMode mode) {
+    if (!model.quadrature_points()) {
+      if (mode == AccumulationMode::kDeterministic) return partial_pso_;
+      return mode == AccumulationMode::kSimdgroup ? simdgroup_pso_ : pso_;
+    }
+    constexpr const char* names[] = {"quadrature_first_order",
+                                    "quadrature_first_order_simdgroup",
+                                    "quadrature_partials"};
+    const auto idx = static_cast<size_t>(mode);
+    auto& pipeline = quadrature_pipelines_[idx];
+    if (!pipeline) {
+      auto p = detail_host::MakePipeline(device_, library_.get(), names[idx]);
+      if (p->threadExecutionWidth() != kBinLimit || p->maxTotalThreadsPerThreadgroup() < 256) {
+        throw std::runtime_error("unsupported Metal thread geometry for quadrature");
+      }
+      pipeline = std::move(p);
+    }
+    return pipeline.get();
+  }
+
   void EnsureCapacity(MTL::Buffer** buf, size_t bytes,
                       MTL::ResourceOptions options = MTL::ResourceStorageModeShared) {
     if (*buf && (*buf)->length() >= bytes) return;
@@ -1189,6 +1245,8 @@ class Explainer {
 
   MTL::Device* device_ = nullptr;
   MTL::CommandQueue* queue_ = nullptr;
+  detail_host::OwnGuard<MTL::Library> library_;
+  detail_host::OwnGuard<MTL::ComputePipelineState> quadrature_pipelines_[3];
   MTL::ComputePipelineState* pso_ = nullptr;
   MTL::ComputePipelineState* simdgroup_pso_ = nullptr;
   MTL::ComputePipelineState* output_fill_pso_ = nullptr;

@@ -138,7 +138,7 @@ if(APPLE)
                    --max-abs-error 0.001
                    --warmup 1 --iterations 2 --row-limit 4
                    --rows-per-simdgroup 7 --threads-per-threadgroup 64
-                   --accumulation simdgroup --model-storage private)
+                   --algorithm treeshap --accumulation simdgroup --model-storage private)
   add_test(NAME phase2_benchmark_deterministic_smoke
            COMMAND phase2_benchmark
                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/deep31/paths.csv
@@ -183,6 +183,25 @@ if(APPLE)
                  "METAL_TREESHAP_KERNEL=${CMAKE_CURRENT_SOURCE_DIR}/shaders/treeshap.metal")
   endforeach()
 
+  # Exercise the original kernel against the same frozen values in all three
+  # accumulation modes, including the 31-feature path and partial atomic tiles.
+  foreach(accumulation atomic simdgroup deterministic)
+    add_test(NAME fixture_metal_treeshap_${accumulation}_rps7
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fixture.py
+                     $<TARGET_FILE:reference_cli>
+                     --metal-cli $<TARGET_FILE:metal_cli>
+                     --metal-algorithm treeshap
+                     --metal-rows-per-simdgroup 7
+                     --metal-atomic-tile-rows 11
+                     --metal-accumulation ${accumulation}
+                     --metal-model-storage private)
+    set_tests_properties(
+      fixture_metal_treeshap_${accumulation}_rps7
+      PROPERTIES ENVIRONMENT
+                 "METAL_TREESHAP_KERNEL=${CMAKE_CURRENT_SOURCE_DIR}/shaders/treeshap.metal")
+  endforeach()
+
   # Explicitly exercise multiple disjoint atomic row dispatches, including a partial
   # final tile, across every frozen fixture rather than only the small host unit model.
   add_test(NAME fixture_metal_atomic_tiled_rps7
@@ -217,8 +236,16 @@ if(APPLE)
                      --metal-cli $<TARGET_FILE:metal_cli>
                      --metal-rows-per-simdgroup 7
                      --metal-accumulation deterministic)
+    add_test(NAME fixture_metal_treeshap_metallib_rps7
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fixture.py
+                     $<TARGET_FILE:reference_cli>
+                     --metal-cli $<TARGET_FILE:metal_cli>
+                     --metal-algorithm treeshap
+                     --metal-rows-per-simdgroup 7)
     set_tests_properties(
       fixture_metal_metallib_rps7 fixture_metal_metallib_deterministic_rps7
+      fixture_metal_treeshap_metallib_rps7
       PROPERTIES ENVIRONMENT "METAL_TREESHAP_KERNEL=${METALLIB}")
   endif()
 endif()

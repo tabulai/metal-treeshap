@@ -246,10 +246,15 @@ class MetalTreeExplainer:
         threads_per_threadgroup: int = 256,
         accumulation: str = "atomic",
         model_storage: str = "shared",
+        algorithm: str = "quadrature",
         deterministic_scratch_mib: int = 256,
         atomic_tile_rows: int = 0,
     ) -> "MetalTreeExplainer":
-        """Compile pre-extracted root-to-leaf paths once for repeated explanations."""
+        """Compile pre-extracted root-to-leaf paths once for repeated explanations.
+
+        The default ``algorithm="quadrature"`` uses adaptive Gauss–Legendre
+        quadrature. Set ``algorithm="treeshap"`` for the original path weights.
+        """
         if int(num_groups) <= 0 or int(num_features) <= 0:
             raise ValueError("num_groups and num_features must be positive")
         packed = _pack_paths(paths)
@@ -269,6 +274,7 @@ class MetalTreeExplainer:
             kernel_spec,
             is_metallib,
             model_storage,
+            algorithm,
         )
         native.configure(
             rows_per_simdgroup=int(rows_per_simdgroup),
@@ -289,6 +295,8 @@ class MetalTreeExplainer:
 
         Loading a saved JSON model does not require XGBoost to be installed. Passing a
         live Booster requires XGBoost only because that object owns the model.
+        The keyword options match :meth:`from_paths`, including ``algorithm="quadrature"``
+        (default) or ``algorithm="treeshap"`` for the original implementation.
         """
         try:
             from ._extract_paths import extract_model
@@ -400,6 +408,11 @@ class MetalTreeExplainer:
     @property
     def num_bins(self) -> int:
         return int(self._native.num_bins)
+
+    @property
+    def quadrature_points(self) -> int:
+        """Maximum quadrature order, or zero for classic TreeSHAP or bias-only models."""
+        return int(self._native.quadrature_points)
 
     @property
     def storage_mode(self) -> str:

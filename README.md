@@ -2,12 +2,12 @@
 
 **Exact SHAP values for XGBoost models, computed on Apple GPUs.**
 
-`metal-treeshap` runs the TreeSHAP algorithm — the same exact attribution method behind
-XGBoost's `pred_contribs` and the `shap` package's tree explainer — as Metal compute
-kernels on Apple Silicon. Compile a model once, then explain batches of rows at GPU
-speed: on an M4 Max, paired benchmarks measure **10–100× over 16-thread XGBoost CPU**
-depending on model shape and batch size, on the same models and inputs, with
-elementwise agreement to ~1e-5.
+Compute path-dependent SHAP values on Apple Silicon with
+[Quadrature-TreeSHAP](https://arxiv.org/abs/2605.04497) by default.
+The original TreeSHAP kernel remains available.
+Both reuse a compiled model across batches. On an M4 Max, adaptive quadrature
+was **1.83–3.62× faster than the original Metal kernel** on
+[six synthetic workloads](docs/performance.md) with 8,192 rows per batch.
 
 ```python
 from metal_treeshap import MetalTreeExplainer
@@ -16,26 +16,32 @@ explainer = MetalTreeExplainer.from_xgboost("model.json")  # compile once
 phis = explainer.shap_values(X)                            # explain many, fast
 ```
 
-The output is a NumPy array with the standard contract: one column per feature plus a
-final bias column, and each row sums to the model's margin prediction (*local
-accuracy*). Single-output models return `(rows, features + 1)`; multiclass models
-return `(rows, classes, features + 1)`.
+The NumPy result has one column per feature plus a final bias column. Each row
+sums to the model's raw margin within floating-point error. Single-output models
+return `(rows, features + 1)` and multiclass models return
+`(rows, classes, features + 1)`.
 
-## Why this exists
+## Choosing an algorithm
 
-Exact TreeSHAP is expensive — its cost grows with rows × trees × depth², so explaining
-a large ensemble over a real dataset can take minutes on a CPU. NVIDIA solved this for
-CUDA with [GPUTreeShap](https://github.com/rapidsai/gputreeshap) (Mitchell, Frank &
-Holmes, [arXiv:2010.13972](https://arxiv.org/abs/2010.13972)), which decomposes trees
-into root-to-leaf paths and evaluates them cooperatively across GPU warps. That
-acceleration never reached Macs, because CUDA doesn't run there.
+Both `from_xgboost` and `from_paths` default to `algorithm="quadrature"` in
+this checkout. To use the original path weight recurrence from
+[GPUTreeShap](https://arxiv.org/abs/2010.13972), pass `algorithm="treeshap"`.
+The same choice is available in `metal_cli` and `phase2_benchmark` with
+`--algorithm treeshap`.
 
-`metal-treeshap` is a from-scratch Metal port of that algorithm for Apple GPUs. It
-keeps GPUTreeShap's path decomposition and cooperative evaluation strategy, adapts them
-to Metal's SIMD-groups and unified memory, and adds an accuracy-focused execution mode
-that Apple's fp32-only GPUs make necessary. The portable core is continuously verified
-against XGBoost's own attribution output. See [docs/how-it-works.md](docs/how-it-works.md)
-for the design.
+```python
+explainer = MetalTreeExplainer.from_xgboost("model.json")  # adaptive quadrature
+original = MetalTreeExplainer.from_xgboost("model.json", algorithm="treeshap")
+print(explainer.quadrature_points)  # largest rule used by any path
+```
+
+The default shader chooses 1, 2, 4, 8, or 16 Gauss–Legendre points per path after
+merging repeated splits. This integrates the SHAP polynomial exactly in real
+arithmetic for every supported path (up to 31 distinct features). GPU operations
+use FP32. Both algorithms support all three accumulation modes.
+See [how it works](docs/how-it-works.md) for the degree bound and implementation.
+If you supply a custom shader or metallib built before quadrature support,
+rebuild it from the current source or select `treeshap`.
 
 ## Requirements
 
@@ -98,7 +104,7 @@ explanation = shap.Explanation(
 shap.plots.beeswarm(explanation)
 ```
 
-**Supported models.** XGBoost `gbtree` and `dart` boosters (both weight-drop layouts),
+**Supported models.** XGBoost `gbtree` and `dart` boosters (including the XGBoost 3.4+ dropout layout),
 `num_parallel_tree` ≥ 1, missing values, and exactly these objectives — each link
 verified end-to-end against `pred_contribs`: `reg:squarederror`,
 `reg:squaredlogerror`, `reg:absoluteerror`, `reg:quantileerror`,
@@ -106,7 +112,7 @@ verified end-to-end against `pred_contribs`: `reg:squarederror`,
 `multi:softprob`, `binary:logistic`, `reg:logistic`, `count:poisson`, `reg:gamma`,
 `reg:tweedie`. Anything else — survival, ranking, multi-target, categorical splits —
 is **rejected with a clear error** rather than silently mis-attributed. Verified
-against xgboost 2.0.3, 3.1.2, and 3.3.0.
+against XGBoost 2.0.3, 3.1.2, 3.3.0, and 3.6.0-dev.
 
 **Introspection.** `explainer.last_timings` reports what the most recent call did
 (GPU time, zero-copy state, dispatch shape); `explainer.trim_buffers()` releases the
@@ -131,20 +137,31 @@ constructor accepts pre-extracted path elements for non-XGBoost sources.
 
 ## Performance
 
-Sustained, paired, randomized A/B measurements on an Apple M4 Max against 16-thread
-XGBoost 3.1.2 `pred_contribs`, identical models and inputs:
+The [real-data benchmark](docs/performance.md#real-datasets-and-batch-sizes)
+covers four datasets, two model sizes and 15 batch sizes from 1 to 10,000 rows.
+Both Metal kernels beat XGBoost CPU at every tested size on the 100-round,
+depth-8 models after compilation. On the 10-round, depth-3 models, CPU was
+fastest for a single row. See the [speedup curves](docs/real-batches.png)
+and [full timing table](benchmarks/results/real_batches_m4max_xgb_7b151b52b.csv).
 
-| workload | model | speedup |
-|---|---|---|
-| stress | 500 trees × depth 8, 12 features, 8,192 rows | **18.5×** |
-| wide | 256 features | **14.4×** |
-| multiclass | 8 classes | **15.6×** |
+### Synthetic workloads
 
-Figures are device- and workload-specific, not guarantees; smaller models at batch
-volume can measure considerably higher (see the executed
-[examples/](examples/README.md) notebooks). Methodology, caveats, and reproduction
-commands live in [docs/performance.md](docs/performance.md); the raw archived
-artifacts are under `benchmarks/results/`.
+Median wall time per 8,192-row batch on an Apple M4 Max. XGBoost 3.6.0-dev
+(`7b151b52b`) ran `pred_contribs=True` on 16 CPU threads. Both Metal
+algorithms used atomic accumulation on the same models and inputs.
+
+| Workload | XGBoost CPU | Metal TreeSHAP | Metal quadrature |
+|---|---:|---:|---:|
+| Shallow, 200 trees × depth 4 | 70.62 ms | 5.04 ms | **2.38 ms** |
+| Stress, 500 trees × depth 8 | 1,634.06 ms | 198.52 ms | **108.78 ms** |
+| Wide, 256 features | 385.09 ms | 108.24 ms | **55.57 ms** |
+| Multiclass, 8 classes | 1,116.33 ms | 251.22 ms | **129.79 ms** |
+| Deep, 50 trees × depth 12 | 1,556.43 ms | 733.93 ms | **282.26 ms** |
+| Depth 24, 16 trees | 420.94 ms | 508.02 ms | **140.78 ms** |
+
+These measurements exclude model setup and DMatrix creation. Timing varies with
+batch size, tree shape and hardware. See the [benchmark methodology and reproduction
+commands](docs/performance.md) and [raw results](benchmarks/results/quadrature_m4max_xgb_7b151b52b.json).
 
 ## Examples
 

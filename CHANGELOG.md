@@ -49,6 +49,10 @@ All notable changes to MetalTreeShap are documented here. The project follows
 
 ### Changed
 
+- Adaptive Quadrature-TreeSHAP is the default Metal algorithm for Python,
+  C++ and the command-line tools. Select the original implementation with
+  `algorithm="treeshap"`, `Algorithm::kTreeShap` or `--algorithm treeshap`.
+  The two algorithms can differ slightly in their FP32 results.
 - The README is rewritten for users of the library as it stands — what it does, the
   GPUTreeShap lineage, installation, usage (including `shap`-package integration),
   execution modes, honest paired performance figures, and the Apple trademark
@@ -59,6 +63,11 @@ All notable changes to MetalTreeShap are documented here. The project follows
 
 ### Added
 
+- Adaptive Gauss–Legendre integration for first-order contributions supports
+  all three accumulation modes.
+  `explainer.quadrature_points` reports the largest order selected per model.
+- A paired [three-way benchmark](benchmarks/benchmark_quadrature.py) with
+  per-path order counts, wall times, attribution errors and margin checks.
 - Trademark attribution for Metal (Apple Inc.) and XGBoost in the README and NOTICE,
   with an explicit no-affiliation statement, following Apple's international credit-line
   format.
@@ -82,6 +91,8 @@ All notable changes to MetalTreeShap are documented here. The project follows
 
 ### Fixed
 
+- Read DART weights stored inside `gradient_booster.model` by XGBoost 3.4+
+  so both backends scale leaf values correctly. Older layouts remain supported.
 - Complex-input screening no longer routes fully-typed pandas/adapter inputs through
   the lossless element-scanning materialization: declared non-object dtypes cannot
   hide complex scalars, so typed inputs keep the single coerced conversion (nullable

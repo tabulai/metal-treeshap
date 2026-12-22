@@ -162,6 +162,14 @@ int main(int argc, char** argv) {
   };
   const std::vector<double> intercept{0.25};
   auto model = explainer.Compile(paths, 1, 1, intercept);
+  auto original = explainer.Compile(paths, 1, 1, intercept, ModelStorageMode::kShared,
+                                   Algorithm::kTreeShap);
+  Check(model->quadrature_points() == 1 && original->quadrature_points() == 0,
+        "quadrature must be the default and treeshap must remain selectable");
+  Throws([&] {
+    (void)explainer.Compile(paths, 1, 1, intercept, ModelStorageMode::kShared,
+                            static_cast<Algorithm>(99));
+  }, "invalid algorithm accepted");
   Check(!model->empty(), "non-empty model lost its work");
   // Deterministic metadata is deferred: neither compilation, the eager partial count,
   // nor an atomic-mode Explain may build it — only deterministic use or a stat query.
@@ -237,7 +245,8 @@ int main(int argc, char** argv) {
       explainer.set_threads_per_threadgroup(threads_per_tg);
       for (uint32_t rows_per_sg : {1u, 7u, 1024u}) {
         explainer.set_rows_per_simdgroup(rows_per_sg);
-        for (const CompiledModel* active_model : {model.get(), private_model.get()}) {
+        for (const CompiledModel* active_model :
+             {model.get(), private_model.get(), original.get()}) {
           std::vector<float> actual(10, -999.0f);
           const ExplainTimings tm =
               explainer.Explain(*active_model, x.data(), 5, actual.data());

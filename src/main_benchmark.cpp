@@ -56,6 +56,7 @@ struct Options {
   uint32_t rows_per_simdgroup = 256;
   uint32_t threads_per_threadgroup = 256;
   size_t atomic_tile_rows = 0;
+  Algorithm algorithm = kDefaultAlgorithm;
   std::string accumulation = "atomic";
   std::string storage = "shared";
   size_t deterministic_scratch_mib = 256;
@@ -130,6 +131,7 @@ void Usage(const char* program) {
       << "  --intercepts v[,v...]       margin-space intercepts; REQUIRED — pass\n"
          "                              explicit zeros for an intercept-free model\n"
       << "  --kernel path               .metallib or .metal source\n"
+      << "  --algorithm NAME            quadrature|treeshap (default quadrature)\n"
       << "  --expected path             expected attribution CSV for error metrics\n"
       << "  --output-json path|-        destination (default stdout)\n"
       << "  --warmup N                  unmeasured calls (default 3)\n"
@@ -168,6 +170,8 @@ Options ParseArgs(int argc, char** argv) {
       intercept_set = true;
     } else if (arg == "--kernel") {
       options.kernel = need_value(i, arg);
+    } else if (arg == "--algorithm") {
+      options.algorithm = ParseAlgorithm(need_value(i, arg));
     } else if (arg == "--expected") {
       options.expected = need_value(i, arg);
     } else if (arg == "--output-json") {
@@ -377,7 +381,7 @@ int main(int argc, char** argv) {
 
     const auto model_start = Clock::now();
     auto model = explainer.Compile(raw_paths, options.num_groups, cols, options.intercepts,
-                                   storage);
+                                   storage, options.algorithm);
     const double model_compile_s = Seconds(model_start);
 
     const size_t output_cols = csv::CheckedMul(options.num_groups, cols + 1, "output cols");
@@ -533,6 +537,7 @@ int main(int argc, char** argv) {
          << "},\n"
          << "  \"configuration\": {\"kernel\": " << JsonString(options.kernel)
          << ", \"kernel_kind\": " << JsonString(is_metallib ? "metallib" : "source")
+         << ", \"algorithm\": " << JsonString(AlgorithmName(options.algorithm))
          << ", \"rows_per_simdgroup\": " << options.rows_per_simdgroup
          << ", \"threads_per_threadgroup\": " << options.threads_per_threadgroup
          << ", \"atomic_tile_rows\": " << options.atomic_tile_rows
