@@ -9,7 +9,7 @@ across batches.
 
 On an Apple M4 Max, the default Metal implementation was **19.5× faster**
 than stock XGBoost 3.4.1 on 16 CPU threads at 8,192 rows per call.
-That's the geometric mean across [eight real-data models](#performance).
+That's the geometric mean across [eight real-data models](#how-batch-size-affects-speedup).
 The CPU was faster on all four small models at one row per call.
 
 ```python
@@ -142,15 +142,36 @@ constructor accepts pre-extracted path elements for non-XGBoost sources.
 
 ## Performance
 
-We timed the default Metal Quadrature-TreeSHAP implementation against
-XGBoost's CPU `predict(pred_contribs=True)` on an Apple M4 Max. Both ran
-on the same models and held-out rows. We measured repeated calls after
-warmup, excluding training, Metal model compilation and DMatrix creation.
+We timed Metal against XGBoost's CPU `predict(pred_contribs=True)` on an
+Apple M4 Max. Each comparison used the same model and input rows across
+implementations. We measured repeated calls after warmup, excluding
+training, Metal model compilation and DMatrix creation.
+
+### Auto MPG with 400 trees
+
+At 64,000 rows, optimized Quadrature-TreeSHAP took **40.45 ms** per call.
+It was **5.25× faster** than the
+[original Metal implementation in v0.1.0](https://github.com/tabulai/metal-treeshap/blob/v0.1.0/shaders/treeshap.metal)
+and **122.7× faster** than stock XGBoost 3.4.1 on 16 CPU threads.
+
+![Auto MPG median time per batch at 392, 8,000 and 64,000 rows. Optimized Metal was fastest at all three sizes, taking 0.483 ms, 5.249 ms and 40.45 ms respectively.](docs/auto-mpg.png)
+
+We followed the [original Auto MPG notebook](https://github.com/tunguz/TabularBenchmarks/blob/52cfeae9d433ec0d1d0f4cfdbdf944761e405c3e/datasets/auto/scripts/auto_shap_cpu_vs_gpu.ipynb)
+and trained the shared model with XGBoost 3.1.2 on 314 rows. The smallest
+batch combines those rows with the 78 test rows. We repeated the 392 rows
+to fill the two larger batches.
+
+Both axes use logarithmic scales. The lines connect median times from
+three interleaved runs after one warmup per implementation. We calculated
+Auto MPG speedups by dividing those medians. The
+[plotting script](benchmarks/plot_auto_mpg.py) regenerates the chart from
+the [raw timings](benchmarks/results/auto_mpg_m4max_xgb_3_4_1.json).
 
 ### Stock XGBoost 3.4.1 vs Metal at 8,192 rows
 
 The four models below used 100 boosting rounds and a maximum depth of 8.
-Their geometric mean speedup was **32.36×**.
+The default Metal Quadrature-TreeSHAP implementation achieved a **32.36×**
+geometric mean speedup on held-out rows.
 
 | Dataset | CPU (16 threads) | Metal | Speedup |
 |---|---:|---:|---:|
