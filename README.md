@@ -4,10 +4,13 @@
 
 Compute path-dependent SHAP values on Apple Silicon with
 [Quadrature-TreeSHAP](https://arxiv.org/abs/2605.04497) by default.
-The original TreeSHAP kernel remains available.
-Both reuse a compiled model across batches. On an M4 Max, adaptive quadrature
-was **1.83–3.62× faster than the original Metal kernel** on
-[six synthetic workloads](docs/performance.md) with 8,192 rows per batch.
+The original TreeSHAP kernel remains available. Both reuse a compiled model
+across batches.
+
+On an Apple M4 Max, the default Metal implementation was **19.5× faster**
+than stock XGBoost 3.4.1 on 16 CPU threads at 8,192 rows per call.
+That's the geometric mean across [eight real-data models](#performance).
+The CPU was faster on all four small models at one row per call.
 
 ```python
 from metal_treeshap import MetalTreeExplainer
@@ -35,10 +38,12 @@ original = MetalTreeExplainer.from_xgboost("model.json", algorithm="treeshap")
 print(explainer.quadrature_points)  # largest rule used by any path
 ```
 
-The default shader chooses 1, 2, 4, 8, or 16 Gauss–Legendre points per path after
+The default implementation chooses 1, 2, 4, 8, or 16 Gauss–Legendre points per path after
 merging repeated splits. This integrates the SHAP polynomial exactly in real
 arithmetic for every supported path (up to 31 distinct features). GPU operations
-use FP32. Both algorithms support all three accumulation modes.
+use FP32. For atomic quadrature, the host caches eligible path integrals
+at compile time (up to 128 MiB per model). Small calls and uncached paths
+use direct quadrature. Both algorithms support all three accumulation modes.
 See [how it works](docs/how-it-works.md) for the degree bound and implementation.
 If you supply a custom shader or metallib built before quadrature support,
 rebuild it from the current source or select `treeshap`.
@@ -123,7 +128,7 @@ persistent buffers a long-lived explainer retains after a peak batch.
 | mode | behavior | when to use |
 |---|---|---|
 | `atomic` *(default)* | fastest; float atomics make reruns differ at ~1e-6 | throughput |
-| `deterministic` | fixed-order Kahan reduction; **bit-identical** reruns, tighter accuracy; ~1.8× the default mode's time | reproducible pipelines, caching, audits |
+| `deterministic` | fixed-order Kahan reduction; **bit-identical** reruns, tighter accuracy | reproducible pipelines, caching, audits |
 | `simdgroup` | SIMD pre-aggregation experiment | exploring other GPUs/models |
 
 ```python
@@ -137,31 +142,48 @@ constructor accepts pre-extracted path elements for non-XGBoost sources.
 
 ## Performance
 
-The [real-data benchmark](docs/performance.md#real-datasets-and-batch-sizes)
-covers four datasets, two model sizes and 15 batch sizes from 1 to 10,000 rows.
-Both Metal kernels beat XGBoost CPU at every tested size on the 100-round,
-depth-8 models after compilation. On the 10-round, depth-3 models, CPU was
-fastest for a single row. See the [speedup curves](docs/real-batches.png)
-and [full timing table](benchmarks/results/real_batches_m4max_xgb_7b151b52b.csv).
+We timed the default Metal Quadrature-TreeSHAP implementation against
+XGBoost's CPU `predict(pred_contribs=True)` on an Apple M4 Max. Both ran
+on the same models and held-out rows. We measured repeated calls after
+warmup, excluding training, Metal model compilation and DMatrix creation.
 
-### Synthetic workloads
+### Stock XGBoost 3.4.1 vs Metal at 8,192 rows
 
-Median wall time per 8,192-row batch on an Apple M4 Max. XGBoost 3.6.0-dev
-(`7b151b52b`) ran `pred_contribs=True` on 16 CPU threads. Both Metal
-algorithms used atomic accumulation on the same models and inputs.
+The four models below used 100 boosting rounds and a maximum depth of 8.
+Their geometric mean speedup was **32.36×**.
 
-| Workload | XGBoost CPU | Metal TreeSHAP | Metal quadrature |
+| Dataset | CPU (16 threads) | Metal | Speedup |
 |---|---:|---:|---:|
-| Shallow, 200 trees × depth 4 | 70.62 ms | 5.04 ms | **2.38 ms** |
-| Stress, 500 trees × depth 8 | 1,634.06 ms | 198.52 ms | **108.78 ms** |
-| Wide, 256 features | 385.09 ms | 108.24 ms | **55.57 ms** |
-| Multiclass, 8 classes | 1,116.33 ms | 251.22 ms | **129.79 ms** |
-| Deep, 50 trees × depth 12 | 1,556.43 ms | 733.93 ms | **282.26 ms** |
-| Depth 24, 16 trees | 420.94 ms | 508.02 ms | **140.78 ms** |
+| Adult | 310.00 ms | 7.50 ms | **41.47×** |
+| California Housing | 782.22 ms | 11.30 ms | **67.27×** |
+| Covertype | 2,039.29 ms | 60.87 ms | **33.14×** |
+| Fashion-MNIST | 2,801.82 ms | 236.49 ms | **11.85×** |
 
-These measurements exclude model setup and DMatrix creation. Timing varies with
-batch size, tree shape and hardware. See the [benchmark methodology and reproduction
-commands](docs/performance.md) and [raw results](benchmarks/results/quadrature_m4max_xgb_7b151b52b.json).
+Times are medians. Each speedup is the median of paired CPU-to-Metal
+time ratios, so it can differ from the ratio of the displayed times.
+
+### How batch size affects speedup
+
+Each row gives geometric mean speedups across the four datasets. Values
+below 1× favor CPU. The small models used 10 rounds with a depth limit of 3.
+
+| CPU baseline and models | 1 row | 32 rows | 256 rows | 1,024 rows | 8,192 rows |
+|---|---:|---:|---:|---:|---:|
+| 3.4.1 · depth 3 | 0.44× | 0.66× | 1.81× | 4.08× | 11.71× |
+| 3.4.1 · depth 8 | 6.51× | 11.43× | 23.66× | 29.41× | 32.36× |
+| **3.4.1 · all eight** | **1.69×** | **2.75×** | **6.55×** | **10.96×** | **19.46×** |
+| [3.6.0-dev](https://github.com/dmlc/xgboost/commit/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2) · all eight | 1.65× | 3.38× | 7.59× | 12.28× | 22.20× |
+
+Metal was faster on all eight models at 1,024 and 8,192 rows against both
+CPU builds. Across all 4,368 timed calls, including six synthetic workloads,
+the largest absolute difference in a SHAP value was below 6.8e-5.
+
+See the [timings and setup costs](benchmarks/results/quadrature_cpu_m4max.csv)
+and [measurement details](docs/performance.md#optimized-quadrature-versus-xgboost-cpu).
+A separate [comparison with the previous Metal quadrature implementation](docs/performance.md#faster-atomic-quadrature)
+measured a **1.63×** geometric mean speedup across 14 models and five batch
+sizes. The [earlier three-way benchmark](docs/performance.md#real-datasets-and-batch-sizes)
+also covers the original Metal TreeSHAP kernel.
 
 ## Examples
 

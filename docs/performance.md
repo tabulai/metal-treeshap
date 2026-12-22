@@ -1,6 +1,120 @@
 # Performance and reproducibility
 
+## Optimized quadrature versus XGBoost CPU
+
+We compared the default Metal kernel with two CPU builds on an Apple M4 Max.
+The [stock 3.4.1 run](../benchmarks/results/quadrature_cpu_m4max_xgb_3_4_1.json)
+used OpenMP. The [3.6.0-dev run](../benchmarks/results/quadrature_cpu_m4max_xgb_7b151b52b.json)
+used XGBoost's native thread pool at [`7b151b52b`](https://github.com/dmlc/xgboost/commit/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2).
+Each run paired its own CPU and Metal timings. The two runs used identical
+saved models, input rows and Metal binaries, as recorded by their hashes.
+
+The [combined CSV](../benchmarks/results/quadrature_cpu_m4max.csv) covers
+all 140 cases. At 8,192 rows, geometric mean speedups across the eight
+real-data models were **19.46×** against stock and **22.20×** against the
+development build. These averages give each model equal weight.
+For one row, both CPU builds beat Metal on all four small models. At
+1,024 and 8,192 rows, Metal won on all eight real-data models.
+
+### How the CPU comparisons were measured
+
+- We reused the same six synthetic and eight real-data models as the
+  [Metal comparison](#faster-atomic-quadrature) below. For each model we
+  took the first 1, 32, 256, 1,024 and 8,192 rows of the same test matrix.
+- The CPU used `device="cpu"` and `nthread=16` with a prepared DMatrix.
+  Each pair timed `booster.predict(matrix, pred_contribs=True)` and
+  `explainer.shap_values(X)` with a compiled explainer and contiguous FP32
+  inputs. Python wall times include output allocation. Training, DMatrix
+  creation, model compilation and two warmups per engine were excluded.
+  The CSV records setup times separately.
+- CPU ran first in the first pair. Each subsequent pair reversed the
+  order. There were 24 pairs per model for each of the two smallest
+  batches, 12 pairs each at 256 and 1,024 rows, and 6 pairs at 8,192.
+  We divided CPU time by Metal time within each pair and took the
+  median of those ratios for each case.
+- All 4,368 timed outputs were checked. The largest absolute difference
+  in individual attributions was 6.73e-5 or less against stock and
+  6.78e-5 or less against the development build. The largest difference
+  between an FP64 row sum and the raw model margin was below 6.41e-5.
+  The tolerance was 1e-3. In the raw error fields, `baseline` denotes
+  XGBoost CPU and `candidate` denotes Metal.
+
+## Faster atomic quadrature
+
+On an Apple M4 Max, the new default delivered **1.63× throughput** over
+[the preceding quadrature implementation at `cc8b0ce`](https://github.com/tabulai/metal-treeshap/commit/cc8b0ceb5382cb723a1f908938c60bc964f0a401)
+across 70 model and batch-size combinations. This is the equal-weight
+geometric mean of the speedups below. **34 of 70** reached 1.50×.
+Single-row calls averaged 1.02×. Batch size and model shape matter,
+especially on small models where dispatch and output allocation take up
+much of each call.
+
+| Model | 1 row | 32 | 256 | 1,024 | 8,192 |
+|---|---:|---:|---:|---:|---:|
+| Shallow | 1.01× | 1.04× | 1.28× | 1.32× | 1.74× |
+| Stress | 0.98× | 1.45× | 3.26× | 3.61× | 3.84× |
+| Wide | 1.02× | 1.40× | 1.99× | 2.32× | 2.57× |
+| Multiclass | 1.02× | 2.03× | 2.69× | 2.91× | 3.38× |
+| Deep | 1.01× | 1.58× | 2.31× | 2.37× | 2.48× |
+| Depth 24 | 1.01× | 1.14× | 1.45× | 1.52× | 1.54× |
+| Adult, medium | 1.01× | 1.24× | 2.58× | 3.50× | 4.12× |
+| California Housing, medium | 1.02× | 1.09× | 2.71× | 3.39× | 3.82× |
+| Covertype, medium | 1.04× | 2.01× | 2.67× | 3.00× | 3.34× |
+| Fashion-MNIST, medium | 1.02× | 1.36× | 1.47× | 1.61× | 1.73× |
+| Adult, small | 1.08× | 1.09× | 1.93× | 1.68× | 1.41× |
+| California Housing, small | 1.03× | 1.09× | 1.86× | 1.56× | 1.31× |
+| Covertype, small | 1.04× | 1.07× | 1.71× | 1.43× | 1.11× |
+| Fashion-MNIST, small | 1.00× | 1.02× | 1.11× | 1.04× | 1.01× |
+| **Geometric mean** | 1.02× | 1.29× | 1.98× | 2.07× | 2.14× |
+
+These are medians of eight paired baseline / optimized wall-time ratios.
+Each pair times the same Python `shap_values` call, including output
+allocation, on the same contiguous FP32 input. Both wheels used their
+default row-bank settings and atomic quadrature. The run alternated which
+wheel went first after two untimed calls per wheel and batch size. Each
+wheel loaded its own shader and native extension. The 14 models consist
+of six synthetic cases and two sizes of each of the four real datasets
+described below. The [raw report](../benchmarks/results/quadrature_ab_m4max_cc8b0ce.json)
+records individual samples, call order, hashes, model setup and errors.
+
+Training, model compilation and cache construction are outside the timers.
+The [cache](how-it-works.md#cached-integrals-in-the-atomic-kernel) can add
+up to 128 MiB of persistent storage per model. Setup was measured only
+once per wheel and model, so the individual compile times are indicative.
+Reuse the compiled explainer across batches to amortize that cost.
+
+Every timed result was checked elementwise against its paired result
+and summed in FP64 against XGBoost 3.6.0-dev (`7b151b52b`) raw margins.
+The maximum absolute difference between wheels was 5.87e-5. The largest
+optimized sum-to-margin error was 6.33e-5. The acceptance limit was
+1e-3 for each check. A separate check of the release wheel against
+XGBoost CPU `pred_contribs=True` on the first 128 rows of each model
+gave a maximum absolute difference of 3.15e-5.
+
+### Reproducing the paired run
+
+Use the benchmark dependencies and XGBoost build described below. Run
+from the checkout with a fresh build directory. Using a separate nanobind
+domain lets both native extensions coexist in one Python process.
+
+```bash
+mkdir -p build-ab/before
+git archive cc8b0ce | tar -x -C build-ab/before
+python3 -m build --wheel --outdir "$PWD/build-ab/old-dist" build-ab/before
+CXXFLAGS="-DNB_DOMAIN=metal_ab_candidate" python3 -m build --wheel --outdir build-ab/new-dist
+python3 -m zipfile -e build-ab/old-dist/*.whl build-ab/old
+python3 -m zipfile -e build-ab/new-dist/*.whl build-ab/new
+python3 benchmarks/benchmark_quadrature_ab.py \
+  --baseline build-ab/old --candidate build-ab/new --cache-dir build-ab/models \
+  --rows 1,32,256,1024,8192 --rounds 8 --warmup 2 \
+  --workloads shallow,stress,wide,multiclass,deep,depth24,adult-med,cal_housing-med,covtype-med,fashion_mnist-med,adult-small,cal_housing-small,covtype-small,fashion_mnist-small \
+  --output build-ab/results.json
+```
+
 ## Real datasets and batch sizes
+
+The comparisons against XGBoost and original TreeSHAP below predate the
+integral cache. The paired results above isolate the new optimizations.
 
 We measured 120 combinations of dataset, model size and batch size on an
 Apple M4 Max. The XGBoost baseline was a Release build of
@@ -227,15 +341,18 @@ timing; deterministic runs additionally assert one output hash per configuration
 
 ## Tuning
 
-The defaults (`atomic` accumulation, 256 rows per SIMD-group, 256-thread
-threadgroups, shared model storage, full dispatch) were selected by measurement on M4
-Max and are the right starting point everywhere. If you tune:
+The defaults use atomic accumulation, 256-thread threadgroups, shared model
+storage and a full dispatch. Atomic quadrature chooses 16 rows per SIMD-group
+for models with at most 64 bins. For larger models it chooses 32 rows if the
+output has at least 4,096 values per row including biases, or 256 otherwise.
+Other modes default to 256. Pass an explicit `rows_per_simdgroup` to override
+the selection. These choices were measured on an M4 Max.
 
 - `explainer.last_timings` reports GPU time, zero-copy state, and the tiling actually
   used — measure before and after.
 - `accumulation="deterministic"` buys bit-identical reruns and tighter reduction
-  accuracy for ~1.8× time; its `deterministic_scratch_mib` budget only changes
-  tiling, never output bits.
+  accuracy. Its `deterministic_scratch_mib` budget changes tiling and leaves
+  the output bits unchanged.
 - Row-tiling experiments (`atomic_tile_rows`) did not beat full dispatch on any
   measured workload family; the knob remains for other hardware.
 
