@@ -6,6 +6,7 @@
 //   metal_cli <paths.csv> <X.csv> <num_groups> <out.csv> <intercepts>
 //             [--kernel <treeshap.metallib | treeshap.metal>]
 //             [--algorithm quadrature|treeshap]  # default quadrature
+//             [--tree-kernel auto|fused|compact]  # default auto
 //             [--rows-per-simdgroup N]
 //             [--threads-per-threadgroup 32|64|128|256]
 //             [--atomic-tile-rows N]  # 0 means full dispatch
@@ -75,6 +76,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> pos;
     std::string kernel_arg;
     Algorithm algorithm = kDefaultAlgorithm;
+    TreeKernel tree_kernel = TreeKernel::kAuto;
     uint32_t rows_per_sg = 256;
     uint32_t threads_per_tg = 256;
     size_t atomic_tile_rows = 0;
@@ -83,7 +85,7 @@ int main(int argc, char** argv) {
     size_t deterministic_scratch_mib = 256;
     bool kernel_set = false, rows_per_set = false, threads_per_set = false;
     bool accumulation_set = false, storage_set = false, scratch_set = false;
-    bool atomic_tile_set = false, algorithm_set = false;
+    bool atomic_tile_set = false, algorithm_set = false, tree_kernel_set = false;
     for (int i = 1; i < argc; i++) {
       const std::string a = argv[i];
       if (a == "--kernel") {
@@ -96,6 +98,11 @@ int main(int argc, char** argv) {
         if (i + 1 >= argc) throw std::invalid_argument("--algorithm requires a value");
         algorithm = ParseAlgorithm(argv[++i]);
         algorithm_set = true;
+      } else if (a == "--tree-kernel") {
+        if (tree_kernel_set) throw std::invalid_argument("--tree-kernel specified more than once");
+        if (i + 1 >= argc) throw std::invalid_argument("--tree-kernel requires a value");
+        tree_kernel = ParseTreeKernel(argv[++i]);
+        tree_kernel_set = true;
       } else if (a == "--rows-per-simdgroup") {
         if (rows_per_set) {
           throw std::invalid_argument("--rows-per-simdgroup specified more than once");
@@ -189,6 +196,7 @@ int main(int argc, char** argv) {
       std::cerr << "usage: " << argv[0]
                 << " <paths.csv> <X.csv> <num_groups> <out.csv> <intercepts>"
                    " [--algorithm quadrature|treeshap]"
+                   " [--tree-kernel auto|fused|compact]"
                    " [--kernel <lib-or-source>] [--rows-per-simdgroup N]"
                    " [--threads-per-threadgroup 32|64|128|256]"
                    " [--atomic-tile-rows N]"
@@ -223,7 +231,7 @@ int main(int argc, char** argv) {
                         "deterministic scratch"));
 
     auto model = explainer.Compile(raw_paths, num_groups, cols, intercepts, model_storage,
-                                   algorithm);
+                                   algorithm, tree_kernel);
     const size_t phis_len = csv::CheckedMul(
         csv::CheckedMul(rows, num_groups, "output"), cols + 1, "output");
     std::vector<float> phis(phis_len, 0.0f);
@@ -247,7 +255,7 @@ int main(int argc, char** argv) {
                  "dispatched=%d zero_copy=%d output_zero_copy=%d upload=%.4fs "
                  "encode=%.4fs gpu=%.4fs "
                  "total=%.4fs accumulation=%s threads_per_tg=%u model_storage=%s "
-                 "algorithm=%s quadrature_points=%zu "
+                 "algorithm=%s quadrature_points=%zu tree_kernel=%s "
                  "atomic_tile_rows_requested=%zu atomic_tile_rows=%zu atomic_tiles=%zu "
                  "atomic_writes_per_row=%zu simdgroup_writes_per_row=%zu "
                  "deterministic_partials_per_row=%zu deterministic_active_cells=%s "
@@ -264,7 +272,7 @@ int main(int argc, char** argv) {
                                                                      : "deterministic"),
                  threads_per_tg,
                  model_storage == ModelStorageMode::kShared ? "shared" : "private",
-                 AlgorithmName(algorithm), model->quadrature_points(),
+                 AlgorithmName(algorithm), model->quadrature_points(), tm.tree_kernel,
                  atomic_tile_rows, tm.atomic_tile_rows, tm.atomic_tiles,
                  model->atomic_writes_per_row(), model->simdgroup_writes_per_row(),
                  det_num_partials,

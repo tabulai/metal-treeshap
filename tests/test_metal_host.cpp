@@ -86,7 +86,36 @@ void CheckClose(const std::vector<float>& actual, const std::vector<float>& expe
   ++checks;
 }
 
-// The fused tree program on random forests, for batches and tiles around the sizes at which
+// At 4,096 path features auto switches at 2,048 rows. Each balanced stump contributes
+// x / 2048 on inputs +/-1, so the full result is exact without a large reference pass.
+void TestTreeKernelCrossover(Explainer& explainer) {
+  constexpr float inf = std::numeric_limits<float>::infinity();
+  std::vector<PathElement> paths;
+  for (size_t i = 0; i < 4096; ++i) {
+    const bool right = i % 2 != 0;
+    const float value = (right ? 1.0f : -1.0f) / 2048;
+    paths.push_back(Element(i, -1, 1.0, value));
+    paths.push_back(Element(i, 0, 0.5, value, {right ? 0.0f : -inf, right ? inf : 0.0f, right}));
+  }
+  auto model = explainer.Compile(paths, 1, 1, {0.0});
+  constexpr size_t rows = 2049;
+  std::vector<float> x(rows, -1.0f), expected(2 * rows);
+  x.back() = 1.0f;
+  for (size_t i = 0; i < rows; ++i) expected[2 * i] = x[i];
+  // The largest tile selects the kernel even when the last tile is tiny.
+  for (size_t tile : {2047, 2048}) {
+    explainer.set_atomic_tile_rows(tile);
+    std::vector<float> actual(2 * rows, -77.0f);
+    const auto tm = explainer.Explain(*model, x.data(), rows, actual.data());
+    Check(std::strcmp(tm.tree_kernel, tile == 2047 ? "fused" : "compact") == 0,
+          "wrong tree kernel at tile crossover");
+    Check(tm.atomic_tile_rows == tile && tm.atomic_tiles == 2, "wrong crossover tile geometry");
+    CheckClose(actual, expected, 1e-5f, "tree kernel crossover mismatch");
+  }
+  explainer.set_atomic_tile_rows(0);
+}
+
+// Both tree programs on random forests, for batches and tiles around the sizes at which
 // the layout, the number of rows per lane and the device of the transposing passes change.
 void TestTreePrograms(Explainer& explainer) {
   std::mt19937 rng(42);
@@ -110,13 +139,17 @@ void TestTreePrograms(Explainer& explainer) {
                   intercepts);
 
     auto shared = explainer.Compile(paths, groups, features, intercepts);
-    auto blitted =
-        explainer.Compile(paths, groups, features, intercepts, ModelStorageMode::kPrivate);
-    Check(shared->tree_program() && blitted->tree_program(), "forest was not fused");
+    auto blitted = explainer.Compile(paths, groups, features, intercepts, ModelStorageMode::kPrivate,
+                                    Algorithm::kQuadrature, TreeKernel::kCompact);
+    Check(shared->tree_program() || shared->compact_tree_program(), "missing auto tree program");
+    Check(blitted->compact_tree_program() && !blitted->tree_program(), "expected compact only");
     auto run = [&](const CompiledModel& model, size_t rows, size_t tile) {
       explainer.set_atomic_tile_rows(tile);
       std::vector<float> actual(rows * stride + 1, -77.0f);
       const auto tm = explainer.Explain(model, X.data(), rows, actual.data());
+      if (!model.tree_program()) {
+        Check(std::strcmp(tm.tree_kernel, "compact") == 0, "compact kernel not used");
+      }
       Check(tm.atomic_tile_rows <= (tile ? tile : rows) &&
                 tm.atomic_tiles == (rows + tm.atomic_tile_rows - 1) / tm.atomic_tile_rows,
             "tree tile metadata mismatch");
@@ -132,6 +165,8 @@ void TestTreePrograms(Explainer& explainer) {
       if (rows > 97) continue;
       for (size_t tile : {1, 31, 32, 33, 64}) run(*shared, rows, tile);
     }
+    // Untiled small calls above use CPU preparation. Partial tiles require GPU preparation.
+    for (size_t tile : {1, 31, 32, 33, 64, 65}) run(*blitted, 2 * tile + 1, tile);
     run(*shared, max_rows, 300);
     explainer.TrimPersistentBuffers();
     run(*shared, 5, 0);
@@ -163,7 +198,8 @@ void TestTreePrograms(Explainer& explainer) {
     }
     auto unfused = explainer.Compile(paths, groups, features, intercepts);
     explainer.set_accumulation_mode(AccumulationMode::kAtomic);
-    Check(!unfused->tree_program(), "deterministic model built a tree program");
+    Check(!unfused->tree_program() && !unfused->compact_tree_program(),
+          "deterministic model built a tree program");
     explainer.Explain(*unfused, X.data(), 64, actual.data());
     CheckClose(actual, head, 1e-4f, "unfused atomic mismatch");
   }
@@ -404,6 +440,7 @@ int main(int argc, char** argv) {
     std::free(alias_raw);
   }
 
+  TestTreeKernelCrossover(explainer);
   TestTreePrograms(explainer);
 
   // The deterministic scratch budget is a strict RETAINED cap across both scratch

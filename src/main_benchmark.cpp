@@ -57,6 +57,7 @@ struct Options {
   uint32_t threads_per_threadgroup = 256;
   size_t atomic_tile_rows = 0;
   Algorithm algorithm = kDefaultAlgorithm;
+  TreeKernel tree_kernel = TreeKernel::kAuto;
   std::string accumulation = "atomic";
   std::string storage = "shared";
   size_t deterministic_scratch_mib = 256;
@@ -132,6 +133,7 @@ void Usage(const char* program) {
          "                              explicit zeros for an intercept-free model\n"
       << "  --kernel path               .metallib or .metal source\n"
       << "  --algorithm NAME            quadrature|treeshap (default quadrature)\n"
+      << "  --tree-kernel NAME          auto|fused|compact (default auto)\n"
       << "  --expected path             expected attribution CSV for error metrics\n"
       << "  --output-json path|-        destination (default stdout)\n"
       << "  --warmup N                  unmeasured calls (default 3)\n"
@@ -172,6 +174,8 @@ Options ParseArgs(int argc, char** argv) {
       options.kernel = need_value(i, arg);
     } else if (arg == "--algorithm") {
       options.algorithm = ParseAlgorithm(need_value(i, arg));
+    } else if (arg == "--tree-kernel") {
+      options.tree_kernel = ParseTreeKernel(need_value(i, arg));
     } else if (arg == "--expected") {
       options.expected = need_value(i, arg);
     } else if (arg == "--output-json") {
@@ -380,7 +384,7 @@ int main(int argc, char** argv) {
 
     const auto model_start = Clock::now();
     auto model = explainer.Compile(raw_paths, options.num_groups, cols, options.intercepts,
-                                   storage, options.algorithm);
+                                   storage, options.algorithm, options.tree_kernel);
     const double model_compile_s = Seconds(model_start);
     const uint32_t rows_per_sg = options.rows_per_simdgroup
         ? options.rows_per_simdgroup : model->DefaultRowsPerSimdgroup(accumulation);
@@ -430,10 +434,12 @@ int main(int argc, char** argv) {
     Differences repeatability;
     Differences accuracy_first;
     Differences accuracy_worst;
+    const char* tree_kernel = "none";
     for (size_t i = 0; i < options.iterations; ++i) {
       const auto begin = Clock::now();
       const ExplainTimings timing = explainer.Explain(*model, data.data(), rows, phis.data());
       wall.push_back(Seconds(begin));
+      tree_kernel = timing.tree_kernel;
       api_total.push_back(timing.total_s);
       gpu.push_back(timing.gpu_s);
       upload.push_back(timing.upload_s);
@@ -540,6 +546,8 @@ int main(int argc, char** argv) {
          << "  \"configuration\": {\"kernel\": " << JsonString(options.kernel)
          << ", \"kernel_kind\": " << JsonString(is_metallib ? "metallib" : "source")
          << ", \"algorithm\": " << JsonString(AlgorithmName(options.algorithm))
+         << ", \"tree_kernel_requested\": " << JsonString(TreeKernelName(options.tree_kernel))
+         << ", \"tree_kernel\": " << JsonString(tree_kernel)
          << ", \"rows_per_simdgroup\": " << rows_per_sg
          << ", \"threads_per_threadgroup\": " << options.threads_per_threadgroup
          << ", \"atomic_tile_rows\": " << options.atomic_tile_rows

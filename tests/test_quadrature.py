@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from itertools import product
 from math import comb, inf
 from pathlib import Path
 
@@ -85,23 +86,25 @@ class QuadratureTests(unittest.TestCase):
             (17, 16),
             (31, 16),
         ]:
-            with self.subTest(depth=depth):
-                edges = [(f, z, 0, inf, False) for f in range(depth)]
-                model = MetalTreeExplainer.from_paths(
-                    _records([(0, 1.0, edges)]),
-                    num_features=depth,
-                    num_groups=1,
-                    intercepts=[0],
-                    algorithm="quadrature",
-                )
-                self.assertEqual(model.quadrature_points, points)
-                X = np.zeros((9, depth), dtype=np.float32)
-                for rows in (1, len(X)):
-                    values = model(X[:rows])
-                    np.testing.assert_allclose(
-                        values[:, :-1], (1 - z**depth) / depth, atol=1e-6
+            for kernel in ("auto", "compact"):
+                with self.subTest(depth=depth, kernel=kernel):
+                    edges = [(f, z, 0, inf, False) for f in range(depth)]
+                    model = MetalTreeExplainer.from_paths(
+                        _records([(0, 1.0, edges)]),
+                        num_features=depth,
+                        num_groups=1,
+                        intercepts=[0],
+                        algorithm="quadrature",
+                        tree_kernel=kernel,
                     )
-                    np.testing.assert_allclose(values[:, -1], z**depth, atol=1e-7)
+                    self.assertEqual(model.quadrature_points, points)
+                    X = np.zeros((9, depth), dtype=np.float32)
+                    for rows in (1, len(X)):
+                        values = model(X[:rows])
+                        np.testing.assert_allclose(
+                            values[:, :-1], (1 - z**depth) / depth, atol=1e-6
+                        )
+                        np.testing.assert_allclose(values[:, -1], z**depth, atol=1e-7)
 
     def test_mixed_paths_against_all_coalitions(self):
         # Repeated splits on feature 0 give four distinct features on the
@@ -214,11 +217,80 @@ class QuadratureTests(unittest.TestCase):
                     num_features=10,
                     num_groups=2,
                     intercepts=intercepts,
+                    tree_kernel="compact",
                     model_storage=storage,
                     atomic_tile_rows=tile,
                 )
                 for n in (31, 32, 33, len(X)):
                     np.testing.assert_allclose(model(X[:n]), expected[:n], atol=2e-6)
+                    # The repeated split makes fusion costlier than the merged paths.
+                    self.assertEqual(model.last_timings["tree_kernel"], "pathwise")
+
+    def test_forced_tree_kernels_at_lane_and_tile_boundaries(self):
+        # Two leaves share a repeated split. The second group uses one split.
+        prefix = [
+            (0, 0.75, 0, inf, False),
+            (1, 0.5, -inf, 0, True),
+            (0, 0.5, -inf, 1, True),
+        ]
+        paths = [
+            (0, 1.5, prefix + [(2, 0.25, -inf, 0, True)]),
+            (0, -0.5, prefix + [(2, 0.75, 0, inf, False)]),
+            (1, 2.0, [(1, 0.25, -inf, 1, False)]),
+        ]
+        X = np.array(
+            list(product([-inf, -1, -0.0, 1, inf, np.nan], repeat=3)), dtype=np.float32
+        )
+        intercepts = [0.25, -0.75]
+        expected = _exhaustive_shap(paths, intercepts, X)
+        for kernel, storage in (("fused", "shared"), ("compact", "private")):
+            model = MetalTreeExplainer.from_paths(
+                _records(paths),
+                num_features=3,
+                num_groups=2,
+                intercepts=intercepts,
+                tree_kernel=kernel,
+                model_storage=storage,
+                atomic_tile_rows=65,
+            )
+            for n in (1, 31, 32, 33, 63, 64, 65, 66, 131, len(X)):
+                with self.subTest(kernel=kernel, rows=n):
+                    np.testing.assert_allclose(model(X[:n]), expected[:n], atol=2e-6)
+                    self.assertEqual(model.last_timings["tree_kernel"], kernel)
+                    self.assertEqual(model.last_timings["atomic_tiles"], (n + 64) // 65)
+
+    def test_auto_switch_and_output_lifetime(self):
+        fixture = ROOT / "tests" / "fixtures" / "binary-depth6"
+        X = np.loadtxt(fixture / "X.csv", delimiter=",", dtype=np.float32)
+        expected = np.loadtxt(fixture / "expected_contribs.csv", delimiter=",")
+        model = MetalTreeExplainer.from_xgboost(fixture / "model.json")
+        # A view into a byte stream may be contiguous but unaligned. Both
+        # kernels can prepare small inputs with native float loads.
+        misaligned = np.ndarray(
+            (1, X.shape[1]), np.float32, buffer=bytearray(X[0].nbytes + 1), offset=1
+        )
+        misaligned[0] = X[0]
+        self.assertFalse(misaligned.flags.aligned)
+        first = model(misaligned)
+        self.assertEqual(model.last_timings["tree_kernel"], "fused")
+        indices = np.arange(8192) % len(X)
+        large = model(X[indices])
+        self.assertEqual(model.last_timings["tree_kernel"], "compact")
+        last = model(X[1:2])
+        self.assertEqual(model.last_timings["tree_kernel"], "fused")
+
+        # Single-group outputs are views. Keep all three live across trimming,
+        # another large call with different rows and destruction of the explainer.
+        self.assertEqual(model(X[:0]).shape, (0, X.shape[1] + 1))
+        self.assertEqual(model.last_timings["tree_kernel"], "none")
+        model.trim_buffers()
+        np.testing.assert_allclose(
+            model(X[indices[::-1]]), expected[indices[::-1]], atol=2e-5
+        )
+        del model
+        np.testing.assert_allclose(first, expected[:1], atol=2e-5)
+        np.testing.assert_allclose(large, expected[indices], atol=2e-5)
+        np.testing.assert_allclose(last, expected[1:2], atol=2e-5)
 
     def test_atomic_extreme_covers(self):
         # Includes a depth-14 path, a zero cover and a tiny cover product.
@@ -242,26 +314,34 @@ class QuadratureTests(unittest.TestCase):
         expected = np.loadtxt(fixture / "expected_contribs.csv", delimiter=",")[:8]
         expected = expected.reshape(8, 3, 11)
 
-        def load(**options):
+        def load(accumulation="deterministic", **options):
             return MetalTreeExplainer.from_xgboost(
-                fixture / "model.json", accumulation="deterministic", **options
+                fixture / "model.json", accumulation=accumulation, **options
             )
 
-        default = load()
+        default = load(tree_kernel="compact")
         self.assertEqual(default.quadrature_points, 2)
         actual = default(X)
-        explicit = load(algorithm="quadrature")
+        self.assertEqual(default.last_timings["tree_kernel"], "pathwise")
+        explicit = load(algorithm="quadrature", tree_kernel="auto")
         np.testing.assert_array_equal(actual, explicit(X))
         np.testing.assert_allclose(actual, expected, atol=2e-5)
 
-        classic = load(algorithm="treeshap")
+        classic = load(algorithm="treeshap", accumulation="atomic", tree_kernel="fused")
         self.assertEqual(classic.quadrature_points, 0)
         np.testing.assert_allclose(classic(X), expected, atol=2e-5)
+        self.assertEqual(classic.last_timings["tree_kernel"], "pathwise")
+
+        grouped = load(accumulation="simdgroup", tree_kernel="compact")
+        np.testing.assert_allclose(grouped(X), expected, atol=2e-5)
+        self.assertEqual(grouped.last_timings["tree_kernel"], "pathwise")
 
     def test_bias_only_and_invalid_algorithm(self):
         options = dict(num_features=1, num_groups=1, intercepts=[0.25])
         with self.assertRaisesRegex(ValueError, "algorithm"):
             MetalTreeExplainer.from_paths([], algorithm="other", **options)
+        with self.assertRaisesRegex(ValueError, "tree_kernel"):
+            MetalTreeExplainer.from_paths([], tree_kernel="other", **options)
         for paths, bias in [([], 0.25), ([(0, 0.5, [])], 0.75)]:
             model = MetalTreeExplainer.from_paths(
                 _records(paths),
@@ -272,6 +352,7 @@ class QuadratureTests(unittest.TestCase):
             with self.assertRaises(AttributeError):
                 model.quadrature_points = 8
             np.testing.assert_array_equal(model([[1.0]]), [[0, bias]])
+            self.assertEqual(model.last_timings["tree_kernel"], "none")
 
 
 if __name__ == "__main__":

@@ -140,6 +140,19 @@ static int TestKeys() {
   CHECK(FeatureKey(-0.0f) == FeatureKey(0.0f));
   CHECK(FeatureKey(std::nanf("")) == tree_program::kMissingKey);
   CHECK(FeatureKey(-std::nanf("")) == tree_program::kMissingKey);
+
+  // Compact bins must preserve all split comparisons, including threshold
+  // equality, signed zero, infinities and the dedicated missing bin.
+  std::vector<int32_t> cuts;
+  for (float x : values) cuts.push_back(FeatureKey(x));
+  auto bin = [&](float x) {
+    return fast_tree_program::QuantizeFeature(x, cuts.data(), static_cast<uint32_t>(cuts.size()));
+  };
+  CHECK(bin(std::nanf("")) == 0 && bin(-std::nanf("")) == 0);
+  CHECK(bin(-0.0f) == bin(0.0f));
+  for (float x : values) {
+    for (size_t j = 0; j < cuts.size(); ++j) CHECK((bin(x) <= j + 1) == (x < values[j]));
+  }
   return 0;
 }
 
@@ -150,6 +163,17 @@ static int TestRules() {
       double sum = 0.0;
       for (unsigned k = 0; k < q; ++k) sum += rule.w[k] * std::pow(rule.t[k], degree);
       CHECK(std::fabs(sum - 1.0 / (degree + 1)) < 1e-14);
+    }
+  }
+  // The compact compiler folds the t=0 node into the initial sums. A rule
+  // with q remaining nodes must reproduce every moment through degree 2q.
+  for (unsigned q = 0; q <= fast_tree_program::kMaxFastOrder; ++q) {
+    const auto rule = fast_tree_program::GaussRadau(q);
+    CHECK(rule.t.size() == q && rule.w.size() == q);
+    for (unsigned degree = 0; degree <= 2 * q; ++degree) {
+      double sum = degree == 0 ? rule.w0 : 0.0;
+      for (unsigned k = 0; k < q; ++k) sum += rule.w[k] * std::pow(rule.t[k], degree);
+      CHECK(std::fabs(sum - 1.0 / (degree + 1)) < 1e-13);
     }
   }
   return 0;

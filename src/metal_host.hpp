@@ -33,8 +33,8 @@
 //   * Input zero-copy: newBuffer(bytes:length:options:) COPIES its input; only
 //     bytesNoCopy wraps caller memory (page-aligned pointer AND page-multiple length) —
 //     used opportunistically, else a persistent staging copy.
-//   * Output: the result is memcpy'd once from the shared output buffer into the
-//     caller's array, by API contract.
+//   * Output: write directly into a supplied shared buffer or a page-aligned wrap
+//     when possible. Other outputs use a shared staging buffer.
 //
 // metal-cpp setup: https://developer.apple.com/metal/cpp/ — vendor the headers and define
 // NS_PRIVATE_IMPLEMENTATION / MTL_PRIVATE_IMPLEMENTATION / CA_PRIVATE_IMPLEMENTATION in
@@ -57,6 +57,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -94,6 +95,20 @@ struct TreeKernelParams {  // must match TreeParams in treeshap.metal
   uint32_t width;
 };
 
+struct FastTreeKernelParams {  // must match FastTreeParams in treeshap.metal
+  uint32_t num_rows;
+  uint32_t row_offset;
+  uint32_t num_cols;
+  uint32_t num_groups;
+  uint32_t num_features;
+  uint32_t num_cells;
+  uint32_t first_piece;
+  uint32_t num_blocks;
+  uint32_t num_pieces;
+  uint32_t width;
+  uint32_t scratch_blocks;
+};
+
 struct DeterministicKernelParams {  // must match DeterministicParams in treeshap.metal
   uint32_t num_rows;
   uint32_t row_offset;
@@ -117,6 +132,24 @@ inline Algorithm ParseAlgorithm(const std::string& value) {
   if (value == "quadrature") return Algorithm::kQuadrature;
   if (value == "treeshap") return Algorithm::kTreeShap;
   throw std::invalid_argument("algorithm must be 'quadrature' or 'treeshap'");
+}
+
+// Both tree programs evaluate exact atomic quadrature. Other reducers use paths.
+enum class TreeKernel { kAuto, kFused, kCompact };
+
+inline constexpr const char* TreeKernelName(TreeKernel kernel) {
+  switch (kernel) {
+    case TreeKernel::kFused: return "fused";
+    case TreeKernel::kCompact: return "compact";
+    default: return "auto";
+  }
+}
+
+inline TreeKernel ParseTreeKernel(const std::string& value) {
+  if (value == "auto") return TreeKernel::kAuto;
+  if (value == "fused") return TreeKernel::kFused;
+  if (value == "compact") return TreeKernel::kCompact;
+  throw std::invalid_argument("tree_kernel must be 'auto', 'fused' or 'compact'");
 }
 
 enum class AccumulationMode : uint32_t {
@@ -144,6 +177,7 @@ struct ExplainTimings {
   size_t deterministic_tiles = 0;
   size_t atomic_tile_rows = 0;
   size_t atomic_tiles = 0;
+  const char* tree_kernel = "none";  // no dispatch for empty input or a bias-only model
 };
 
 namespace detail_host {
@@ -289,6 +323,26 @@ inline OwnGuard<MTL::ComputePipelineState> MakePipeline(MTL::Device* device,
   return result;
 }
 
+inline OwnGuard<MTL::ComputePipelineState> MakeSpecializedPipeline(
+    MTL::Device* device, MTL::Library* library, const char* name,
+    MTL::FunctionConstantValues* constants) {
+  auto* fn_name = NS::String::string(name, NS::UTF8StringEncoding);
+  NS::Error* error = nullptr;
+  OwnGuard<MTL::Function> fn_g(library->newFunction(fn_name, constants, &error));
+  if (!fn_g) {
+    throw std::runtime_error(
+        AppendNsError(std::string("kernel '") + name + "' specialization failed", error));
+  }
+  error = nullptr;
+  OwnGuard<MTL::ComputePipelineState> result(
+      device->newComputePipelineState(fn_g.get(), &error));
+  if (!result) {
+    throw std::runtime_error(AppendNsError(
+        std::string("failed to create pipeline state for '") + name + "'", error));
+  }
+  return result;
+}
+
 }  // namespace detail_host
 
 // GPU copy of a tree_program::Program.
@@ -299,6 +353,27 @@ struct TreeProgramBuffers {
   std::vector<tree_program::Batch> batches;
   uint32_t num_features = 0;
   uint32_t num_cells = 0;
+};
+
+// GPU copy of a fast_tree_program::Program, plus host copies of compact tables for CPU
+// prepare/finish on small batches (works for both Shared and Private model storage).
+struct CompactTreeProgramBuffers {
+  using Buffer = detail_host::OwnGuard<MTL::Buffer>;
+  Buffer stream, tables, pieces;
+  Buffer features, feat_cuts_meta, all_cuts, cells;
+  Buffer t0_meta, t0_cuts, t0_vals;
+  std::vector<uint32_t> host_features;
+  std::vector<uint32_t> host_feat_cuts_meta;
+  std::vector<int32_t> host_all_cuts;
+  std::vector<int32_t> host_cells;
+  std::vector<uint32_t> host_t0_meta;
+  std::vector<uint32_t> host_t0_cuts;
+  std::vector<float> host_t0_vals;
+  std::vector<fast_tree_program::Batch> batches;
+  uint32_t num_features = 0;
+  uint32_t num_cells = 0;
+  uint32_t max_pieces = 0;
+  bool has_t0 = false;
 };
 
 // All O(model) state, built once and reused across Explain calls. Immutable after
@@ -313,11 +388,16 @@ class CompiledModel {
                 size_t num_cols, const std::vector<double>& intercepts,
                 ModelStorageMode storage_mode = ModelStorageMode::kShared,
                 Algorithm algorithm = kDefaultAlgorithm,
-                AccumulationMode initial_mode = AccumulationMode::kAtomic)
+                AccumulationMode initial_mode = AccumulationMode::kAtomic,
+                TreeKernel tree_kernel = TreeKernel::kAuto)
       : num_groups_(num_groups), num_cols_(num_cols), storage_mode_(storage_mode) {
     if (!device) throw std::invalid_argument("null Metal device");
     if (algorithm != Algorithm::kTreeShap && algorithm != Algorithm::kQuadrature) {
       throw std::invalid_argument("invalid TreeSHAP algorithm");
+    }
+    if (tree_kernel != TreeKernel::kAuto && tree_kernel != TreeKernel::kCompact &&
+        tree_kernel != TreeKernel::kFused) {
+      throw std::invalid_argument("invalid tree kernel");
     }
     if (storage_mode != ModelStorageMode::kShared &&
         storage_mode != ModelStorageMode::kPrivate) {
@@ -434,7 +514,20 @@ class CompiledModel {
         throw std::runtime_error("model buffer allocation failed");
       }
       if (quadrature_points_ && initial_mode == AccumulationMode::kAtomic) {
-        BuildTreeProgram(device, queue, raw_paths);
+        // The two layouts have different bytecode and feature maps. Build both
+        // only for models with a crossover, or if the preferred compiler declines.
+        if (tree_kernel == TreeKernel::kFused) {
+          BuildTreeProgram(device, queue, raw_paths);
+        } else if (tree_kernel == TreeKernel::kCompact) {
+          BuildCompactTreeProgram(device, queue, raw_paths);
+        } else {
+          compact_min_rows_ = CompactCrossover();
+          if (compact_min_rows_ > 1) BuildTreeProgram(device, queue, raw_paths);
+          if (!trees_ || compact_min_rows_ != kFusedOnly) {
+            BuildCompactTreeProgram(device, queue, raw_paths);
+          }
+          if (compact_min_rows_ == 1 && !compact_trees_) BuildTreeProgram(device, queue, raw_paths);
+        }
       }
       elements_ = buffers[0].Transfer();
       segments_ = buffers[1].Transfer();
@@ -481,9 +574,18 @@ class CompiledModel {
     }
     return 256;
   }
-  // The fused program of the model, or null if atomic quadrature integrates each path
-  // separately.
   const TreeProgramBuffers* tree_program() const { return trees_ ? &*trees_ : nullptr; }
+  const CompactTreeProgramBuffers* compact_tree_program() const {
+    return compact_trees_ ? &*compact_trees_ : nullptr;
+  }
+
+  // Select once for the largest tile, including when the caller caps atomic tile
+  // size. A short tail then uses the same row layout and pipelines as the full tiles.
+  TreeKernel SelectTreeKernel(size_t tile_rows) const {
+    return compact_trees_ && (!trees_ || tile_rows >= compact_min_rows_)
+               ? TreeKernel::kCompact
+               : TreeKernel::kFused;
+  }
   bool empty() const { return elements_ == nullptr; }
   const std::vector<double>& bias() const { return bias_; }
   MTL::Buffer* elements() const { return elements_; }
@@ -529,6 +631,22 @@ class CompiledModel {
   }
 
  private:
+  // M4 Max crossover sweep (docs/performance.md). Count non-root elements
+  // after merging repeated features. Unlike tree count, this reflects both
+  // tree depth and pruning, and is already computed for the pathwise kernel.
+  static constexpr size_t kFusedOnly = std::numeric_limits<size_t>::max();
+  size_t CompactCrossover() const {
+    const size_t work = atomic_writes_per_row_;
+    if (work < 4096) return kFusedOnly;  // binning dominates even on long batches
+    if (work < 16384) return 2048;
+    // Low-order compact blocks pay off even on one row when there is a lot
+    // of work per output or enough total work to fill the GPU. High orders
+    // still benefit from the simpler fused layout on short batches.
+    const size_t outputs = num_groups_ * (num_cols_ + 1);
+    if (quadrature_points_ <= 4 && (work >= 524288 || work / outputs >= 8192)) return 1;
+    return 512;
+  }
+
   // The program is optional: without it the model still runs, only more slowly.
   void BuildTreeProgram(MTL::Device* device, MTL::CommandQueue* queue,
                         const std::vector<PathElement>& raw_paths) {
@@ -553,6 +671,44 @@ class CompiledModel {
         std::move(code[0]), std::move(code[1]), std::move(code[2]), std::move(maps[0]),
         std::move(maps[1]), program->batches, static_cast<uint32_t>(program->features.size()),
         program->num_cells});
+  }
+
+  void BuildCompactTreeProgram(MTL::Device* device, MTL::CommandQueue* queue,
+                        const std::vector<PathElement>& raw_paths) {
+    auto program =
+        fast_tree_program::Compile(raw_paths, num_groups_, num_cols_, atomic_writes_per_row_);
+    // One block of rows must fit comfortably into the scratch buffer.
+    constexpr size_t kMaxScratchColumns = size_t{1} << 20;
+    if (!program || program->features.size() + program->num_cells > kMaxScratchColumns) return;
+    auto bytes = [](const auto& v) {
+      return std::pair<const void*, size_t>(v.data(), v.size() * sizeof(v[0]));
+    };
+    const size_t max_buf = static_cast<size_t>(device->maxBufferLength());
+    for (size_t size : {bytes(program->stream).second, bytes(program->tables).second,
+                        bytes(program->all_cuts).second, bytes(program->t0_cuts).second,
+                        bytes(program->t0_vals).second}) {
+      if (size > max_buf) return;
+    }
+    auto bufs = detail_host::UploadModel(
+        device, queue, storage_mode_,
+        {bytes(program->stream), bytes(program->tables), bytes(program->pieces),
+         bytes(program->features), bytes(program->feat_cuts_meta), bytes(program->all_cuts),
+         bytes(program->cells), bytes(program->t0_meta), bytes(program->t0_cuts),
+         bytes(program->t0_vals)});
+    if (bufs.size() != 10) return;
+    uint32_t max_pieces = 0;
+    for (const auto& b : program->batches) max_pieces = std::max(max_pieces, b.num_pieces);
+    const auto num_features = static_cast<uint32_t>(program->features.size());
+    const uint32_t num_cells = program->num_cells;
+    const bool has_t0 = program->has_t0;
+    compact_trees_.emplace(CompactTreeProgramBuffers{
+        std::move(bufs[0]), std::move(bufs[1]), std::move(bufs[2]), std::move(bufs[3]),
+        std::move(bufs[4]), std::move(bufs[5]), std::move(bufs[6]), std::move(bufs[7]),
+        std::move(bufs[8]), std::move(bufs[9]), std::move(program->features),
+        std::move(program->feat_cuts_meta), std::move(program->all_cuts),
+        std::move(program->cells), std::move(program->t0_meta), std::move(program->t0_cuts),
+        std::move(program->t0_vals), std::move(program->batches), num_features, num_cells,
+        max_pieces, has_t0});
   }
 
   struct DeterministicSourceKey {  // element-order plan inputs, 12 B vs 48 B PathElement
@@ -679,6 +835,8 @@ class CompiledModel {
   MTL::Buffer* segments_ = nullptr;
   MTL::Buffer* bias_buf_ = nullptr;      // fp32 per-group bias for the prefill kernel
   std::optional<TreeProgramBuffers> trees_;
+  std::optional<CompactTreeProgramBuffers> compact_trees_;
+  size_t compact_min_rows_ = 1;
   mutable MTL::Buffer* deterministic_slots_ = nullptr;
   mutable MTL::Buffer* deterministic_cells_ = nullptr;  // CHUNK-space [begin, end)
   mutable MTL::Buffer* deterministic_chunks_ = nullptr;
@@ -836,7 +994,8 @@ class Explainer {
                                          const std::vector<double>& intercepts,
                                          ModelStorageMode storage_mode =
                                              ModelStorageMode::kShared,
-                                         Algorithm algorithm = kDefaultAlgorithm) {
+                                         Algorithm algorithm = kDefaultAlgorithm,
+                                         TreeKernel tree_kernel = TreeKernel::kAuto) {
     // A later mode change remains valid. Models compiled for the other
     // reducers integrate each path separately if switched to atomic mode.
     AccumulationMode mode;
@@ -845,7 +1004,7 @@ class Explainer {
       mode = accumulation_mode_;
     }
     return std::make_unique<CompiledModel>(device_, queue_, raw_paths, num_groups, num_cols,
-                                           intercepts, storage_mode, algorithm, mode);
+                                           intercepts, storage_mode, algorithm, mode, tree_kernel);
   }
 
   // phis_out: num_rows * num_groups * (num_cols + 1) floats, fully written (bias +
@@ -858,9 +1017,12 @@ class Explainer {
   // x_capacity_bytes / phis_capacity_bytes (optional): the caller's actual allocation
   // sizes when they extend past the logical element counts. bytesNoCopy needs a
   // page-multiple length, so page-padded allocations let arbitrary shapes qualify.
+  MTL::Device* device() const { return device_; }
+
   ExplainTimings Explain(const CompiledModel& model, const float* X, size_t num_rows,
                          float* phis_out, size_t x_capacity_bytes = 0,
-                         size_t phis_capacity_bytes = 0) {
+                         size_t phis_capacity_bytes = 0,
+                         MTL::Buffer* prebound_out_buf = nullptr) {
     std::lock_guard<std::mutex> lock(mu_);
     const uint32_t threads_per_tg = threads_per_threadgroup_;
     const AccumulationMode accumulation = accumulation_mode_;
@@ -908,20 +1070,39 @@ class Explainer {
 
     // ---- Row tiles ----
     const bool tile_atomic = accumulation == AccumulationMode::kAtomic;
-    const TreeProgramBuffers* trees = tile_atomic ? model.tree_program() : nullptr;
     size_t tile_rows = num_rows;
     if (tile_atomic && atomic_tile_rows_requested != 0) {
       tile_rows = std::min(atomic_tile_rows_requested, num_rows);
     }
+    const auto selected = model.SelectTreeKernel(tile_rows);
+    const auto* compact = tile_atomic && selected == TreeKernel::kCompact
+                              ? model.compact_tree_program() : nullptr;
+    const auto* fused = tile_atomic && selected == TreeKernel::kFused ? model.tree_program() : nullptr;
+    const bool trees = compact || fused;
+    t.tree_kernel = trees ? TreeKernelName(selected) : "pathwise";
     bool host_transpose = false;
-    if (trees) {
-      tile_rows = std::min(tile_rows, MaxTreeTileRows(*trees));
+    uint32_t tree_max_r = 1u;
+    if (fused) {
+      tile_rows = std::min(tile_rows, MaxTreeTileRows(*fused));
       // The two transposing passes cost more to schedule on the GPU than a small batch
       // takes on the CPU. They also access X and phis_out directly.
       host_transpose = tile_rows == num_rows && num_rows <= kHostTransposeWords &&
                        PreparedTreeRows(num_rows, tile_rows) *
-                                   (trees->num_features + trees->num_cells) +
+                                   (fused->num_features + fused->num_cells) +
                                phis_len <= kHostTransposeWords;
+    } else if (compact) {
+      tile_rows = std::min(tile_rows, MaxTreeTileRows(*compact));
+      tree_max_r = MaxTreeR(*compact, tile_rows);
+      const size_t prep_blocks = PreparedTreeBlocks(tile_rows, tile_rows, tree_max_r);
+      const size_t prep_rows = prep_blocks * TreeBlockWidth(tile_rows);
+      // Account for per-feature cut binary search and optional t0 lookup on CPU so tiny
+      // and small-feature batches skip GPU prepare/finish barriers while large workloads
+      // use all GPU cores.
+      const size_t cpu_work =
+          prep_rows * (size_t{compact->num_features} * 6 +
+                       size_t{compact->num_cells} * (compact->has_t0 ? 4 : 1)) +
+          phis_len;
+      host_transpose = tile_rows == num_rows && cpu_work <= kCompactHostWords;
     }
 
     // ---- X buffer: zero-copy when eligible, else persistent staging copy ----
@@ -974,23 +1155,30 @@ class Explainer {
     // outputs beyond the fill kernel's 32-bit grid. The tree program writes the whole
     // output in its last pass instead. ----
     MTL::Buffer* phis_wrapped = nullptr;
-    size_t phis_wrap_bytes = 0;
-    if (!host_transpose && (reinterpret_cast<uintptr_t>(phis_out) % page) == 0) {
+    MTL::Buffer* out_buf = nullptr;
+    const bool use_prebound_out = !host_transpose && prebound_out_buf &&
+                                  prebound_out_buf->contents() == phis_out &&
+                                  prebound_out_buf->length() >= phis_bytes;
+    if (use_prebound_out) {
+      out_buf = prebound_out_buf;
+      t.output_zero_copy = true;
+    } else if (!host_transpose && (reinterpret_cast<uintptr_t>(phis_out) % page) == 0) {
+      size_t phis_wrap_bytes = 0;
       if (phis_bytes % page == 0) {
         phis_wrap_bytes = phis_bytes;
       } else if (phis_capacity_bytes >= phis_bytes) {
         const size_t padded = ((phis_bytes + page - 1) / page) * page;
         if (padded <= phis_capacity_bytes) phis_wrap_bytes = padded;
       }
-    }
-    if (phis_wrap_bytes != 0) {
-      phis_wrapped = device_->newBuffer(phis_out, phis_wrap_bytes,
-                                        MTL::ResourceStorageModeShared,
-                                        nullptr /*no deallocator*/);
-      t.output_zero_copy = (phis_wrapped != nullptr);
+      if (phis_wrap_bytes != 0) {
+        phis_wrapped = device_->newBuffer(phis_out, phis_wrap_bytes,
+                                          MTL::ResourceStorageModeShared,
+                                          nullptr /*no deallocator*/);
+        t.output_zero_copy = (phis_wrapped != nullptr);
+        out_buf = phis_wrapped;
+      }
     }
     detail_host::OwnGuard<MTL::Buffer> phis_guard(phis_wrapped);  // released on all exits
-    MTL::Buffer* out_buf = phis_wrapped;
     if (host_transpose) {
       t.output_zero_copy = true;
     } else if (!out_buf) {
@@ -1035,7 +1223,8 @@ class Explainer {
         t.atomic_tile_rows = tile_rows;
         t.atomic_tiles = (num_rows + tile_rows - 1) / tile_rows;
       }
-      if (trees) PrepareTreePipelines(*trees, tile_rows, host_transpose);
+      if (fused) PrepareTreePipelines(*fused, tile_rows, host_transpose);
+      if (compact) PrepareTreePipelines(*compact, tile_rows, host_transpose);
     } else {
       det_partials = model.deterministic_num_partials();
       det_active_cells = model.deterministic_num_active_cells();
@@ -1096,22 +1285,30 @@ class Explainer {
     if (!trees) {
       (void)threadgroup_count(tile_rows);
     } else {
-      EnsureCapacity(&tree_scratch_buf_, detail_host::CheckedMul(
-          ScratchTreeRows(tile_rows) * sizeof(float),
-          size_t{trees->num_features} + trees->num_cells, "tree scratch"));
+      const size_t scratch_bytes = compact
+          ? TreeScratchBytes(*compact, tile_rows, tree_max_r)
+          : detail_host::CheckedMul(ScratchTreeRows(tile_rows) * sizeof(float),
+                                    size_t{fused->num_features} + fused->num_cells, "tree scratch");
       if (host_transpose) {
+        EnsureCapacity(&tree_scratch_shared_, scratch_bytes, MTL::ResourceStorageModeShared);
         const auto tk = chr::steady_clock::now();
-        PrepareTreeRows(*trees, num_cols, num_rows,
-                        host_reads_x ? X : static_cast<const float*>(x_buf->contents()));
+        const auto* input = host_reads_x ? X : static_cast<const float*>(x_buf->contents());
+        if (compact) {
+          PrepareTreeRows(*compact, num_cols, num_rows, tree_max_r, input);
+        } else {
+          PrepareTreeRows(*fused, num_cols, num_rows, input);
+        }
         t.upload_s += chr::duration<double>(chr::steady_clock::now() - tk).count();
+      } else {
+        EnsureCapacity(&tree_scratch_priv_, scratch_bytes, MTL::ResourceStorageModePrivate);
       }
     }
 
     // ---- Encode + dispatch (no throw sites while the encoder is open) ----
     const auto te0 = chr::steady_clock::now();
-    MTL::CommandBuffer* cmd = queue_->commandBuffer();
+    MTL::CommandBuffer* cmd = queue_->commandBufferWithUnretainedReferences();
     if (!cmd) throw std::runtime_error("failed to create command buffer");
-    // The batches of a tree program are independent. EncodeTrees() sets the barriers.
+    // The batches of a tree program are independent. EncodeCompactTrees() sets the barriers.
     MTL::ComputeCommandEncoder* enc = cmd->computeCommandEncoder(
         trees ? MTL::DispatchTypeConcurrent : MTL::DispatchTypeSerial);
     if (!enc) throw std::runtime_error("failed to create compute encoder");
@@ -1133,7 +1330,13 @@ class Explainer {
     }
 
     if (trees) {
-      EncodeTrees(enc, model, host_transpose ? nullptr : x_buf, out_buf, num_rows, tile_rows);
+      auto* input = host_transpose ? nullptr : x_buf;
+      auto* scratch = host_transpose ? tree_scratch_shared_ : tree_scratch_priv_;
+      if (compact) {
+        EncodeCompactTrees(enc, model, input, out_buf, scratch, num_rows, tile_rows, tree_max_r);
+      } else {
+        EncodeTrees(enc, model, input, out_buf, scratch, num_rows, tile_rows);
+      }
     } else if (!deterministic) {
       enc->setComputePipelineState(contribution_pso);
       enc->setBuffer(x_buf, 0, 0);
@@ -1212,7 +1415,11 @@ class Explainer {
     t.dispatched = true;
 
     if (host_transpose) {
-      FinishTreeRows(*trees, model.bias(), num_cols, num_rows, phis_out);
+      if (compact) {
+        FinishTreeRows(*compact, model.bias(), num_cols, num_rows, tree_max_r, phis_out);
+      } else {
+        FinishTreeRows(*fused, model.bias(), num_cols, num_rows, phis_out);
+      }
     } else if (!t.output_zero_copy) {
       std::memcpy(phis_out, phis_buf_->contents(), phis_bytes);
     }
@@ -1309,7 +1516,8 @@ class Explainer {
       }
     };
     drop(&x_staging_);
-    drop(&tree_scratch_buf_);
+    drop(&tree_scratch_shared_);
+    drop(&tree_scratch_priv_);
     drop(&phis_buf_);
     drop(&deterministic_partials_buf_);
     drop(&deterministic_chunk_sums_buf_);
@@ -1317,7 +1525,8 @@ class Explainer {
 
   ~Explainer() {
     if (x_staging_) x_staging_->release();
-    if (tree_scratch_buf_) tree_scratch_buf_->release();
+    if (tree_scratch_shared_) tree_scratch_shared_->release();
+    if (tree_scratch_priv_) tree_scratch_priv_->release();
     if (phis_buf_) phis_buf_->release();
     if (deterministic_partials_buf_) deterministic_partials_buf_->release();
     if (deterministic_chunk_sums_buf_) deterministic_chunk_sums_buf_->release();
@@ -1422,7 +1631,7 @@ class Explainer {
   }
 
   void EncodeTrees(MTL::ComputeCommandEncoder* enc, const CompiledModel& model, MTL::Buffer* x,
-                   MTL::Buffer* phis, size_t num_rows, size_t tile_rows) {
+                   MTL::Buffer* phis, MTL::Buffer* scratch, size_t num_rows, size_t tile_rows) {
     const TreeProgramBuffers& trees = *model.tree_program();
     const size_t sums_offset = ScratchTreeRows(tile_rows) * trees.num_features * sizeof(float);
     const size_t row_cells = model.num_groups() * (model.num_cols() + 1);
@@ -1444,19 +1653,19 @@ class Explainer {
         enc->setComputePipelineState(prepare_trees_pso_.get());
         enc->setBuffer(x, 0, 0);
         enc->setBuffer(trees.features.get(), 0, 1);
-        enc->setBuffer(tree_scratch_buf_, 0, 2);
-        enc->setBuffer(tree_scratch_buf_, sums_offset, 3);
+        enc->setBuffer(scratch, 0, 2);
+        enc->setBuffer(scratch, sums_offset, 3);
         enc->setBytes(&params, sizeof(params), 4);
         transpose(PreparedTreeRows(rows, tile_rows),
                   size_t{trees.num_features} + trees.num_cells);
         enc->memoryBarrier(MTL::BarrierScopeBuffers);
       }
 
-      enc->setBuffer(tree_scratch_buf_, 0, 0);
+      enc->setBuffer(scratch, 0, 0);
       enc->setBuffer(trees.stream.get(), 0, 1);
       enc->setBuffer(trees.tables.get(), 0, 2);
       enc->setBuffer(trees.pieces.get(), 0, 3);
-      enc->setBuffer(tree_scratch_buf_, sums_offset, 4);
+      enc->setBuffer(scratch, sums_offset, 4);
       for (const auto& batch : trees.batches) {
         const size_t block = tree_program::kRowBlock * TreeRowsPerLane(batch, tile_rows);
         params.first_piece = batch.first_piece;
@@ -1472,7 +1681,7 @@ class Explainer {
       if (x) {
         enc->memoryBarrier(MTL::BarrierScopeBuffers);
         enc->setComputePipelineState(finish_trees_pso_.get());
-        enc->setBuffer(tree_scratch_buf_, sums_offset, 0);
+        enc->setBuffer(scratch, sums_offset, 0);
         enc->setBuffer(trees.cells.get(), 0, 1);
         enc->setBuffer(model.bias_buffer(), 0, 2);
         enc->setBuffer(phis, 0, 3);
@@ -1487,7 +1696,7 @@ class Explainer {
                        const float* X) {
     const size_t width = TreeBlockWidth(num_rows);
     const auto* features = static_cast<const uint32_t*>(trees.features->contents());
-    auto* keys = static_cast<int32_t*>(tree_scratch_buf_->contents());
+    auto* keys = static_cast<int32_t*>(tree_scratch_shared_->contents());
     auto* sums = reinterpret_cast<float*>(keys) + ScratchTreeRows(num_rows) * trees.num_features;
     const size_t rows = PreparedTreeRows(num_rows, num_rows);
     for (size_t block = 0; block < rows; block += width) {
@@ -1509,10 +1718,344 @@ class Explainer {
                       size_t num_cols, size_t num_rows, float* phis) const {
     const size_t width = TreeBlockWidth(num_rows);
     const auto* cells = static_cast<const int32_t*>(trees.cells->contents());
-    const float* sums = static_cast<const float*>(tree_scratch_buf_->contents()) +
+    const float* sums = static_cast<const float*>(tree_scratch_shared_->contents()) +
                         ScratchTreeRows(num_rows) * trees.num_features;
     for (size_t row = 0; row < num_rows; ++row) {
       const float* block = sums + row / width * width * trees.num_cells + row % width;
+      const int32_t* cell = cells;
+      for (double group_bias : bias) {
+        for (size_t f = 0; f < num_cols; ++f, ++cell) {
+          *phis++ = *cell < 0 ? 0.0f : block[static_cast<size_t>(*cell) * width];
+        }
+        *phis++ = static_cast<float>(group_bias);
+        ++cell;
+      }
+    }
+  }
+
+  // ---- Fast fused tree program. The passes are described in shaders/treeshap.metal. ----
+
+  // Keys (ushort2) and sums (float) of one tile fit in the GPU's last-level cache.
+  static constexpr size_t kCompactScratchBytes = size_t{40} * 1024 * 1024;
+  // Weighted CPU prepare/finish budget for skipping GPU prepare/finish barriers.
+  static constexpr size_t kCompactHostWords = size_t{24} * 1024;
+
+  static uint32_t TreeRowsPerLane(const fast_tree_program::Batch& batch, size_t tile_rows) {
+    if (tile_rows <= tree_program::kRowBlock) return 1u;
+    if (tile_rows <= 2 * tree_program::kRowBlock) {
+      return std::min<uint32_t>(batch.rows_per_lane, 2u);
+    }
+    return batch.rows_per_lane;
+  }
+
+  static uint32_t MaxTreeR(const CompactTreeProgramBuffers& trees, size_t tile_rows) {
+    uint32_t r = 1u;
+    for (const auto& b : trees.batches) r = std::max(r, TreeRowsPerLane(b, tile_rows));
+    return r;
+  }
+
+  static size_t PreparedTreeBlocks(size_t rows, size_t tile_rows, uint32_t max_r) {
+    if (tile_rows <= tree_program::kRowBlock) return 1;
+    const size_t align = std::max<size_t>(2, max_r);
+    const size_t raw = (rows + tree_program::kRowBlock - 1) / tree_program::kRowBlock;
+    return ((raw + align - 1) / align) * align;
+  }
+
+  static size_t KeyPairsCount(size_t scratch_blocks) {
+    return scratch_blocks <= 1 ? 1 : scratch_blocks / 2;
+  }
+
+  static size_t TreeSumsOffset(const CompactTreeProgramBuffers& trees, size_t tile_rows, uint32_t max_r) {
+    const size_t width = TreeBlockWidth(tile_rows);
+    const size_t blocks = PreparedTreeBlocks(tile_rows, tile_rows, max_r);
+    const size_t keys_bytes = detail_host::CheckedMul(
+        detail_host::CheckedMul(KeyPairsCount(blocks), trees.num_features, "tree keys"),
+        width * sizeof(uint32_t), "tree keys bytes");
+    return (keys_bytes + 255) & ~size_t{255};
+  }
+
+  static size_t TreeScratchBytes(const CompactTreeProgramBuffers& trees, size_t tile_rows,
+                                 uint32_t max_r) {
+    const size_t width = TreeBlockWidth(tile_rows);
+    const size_t blocks = PreparedTreeBlocks(tile_rows, tile_rows, max_r);
+    const size_t sums_offset = TreeSumsOffset(trees, tile_rows, max_r);
+    const size_t sums_bytes = detail_host::CheckedMul(
+        detail_host::CheckedMul(blocks, trees.num_cells, "tree sums"),
+        width * sizeof(float), "tree sums bytes");
+    return sums_offset + sums_bytes;
+  }
+
+  static size_t MaxTreeTileRows(const CompactTreeProgramBuffers& trees) {
+    constexpr size_t unit = 4 * tree_program::kRowBlock;
+    const size_t row_bytes =
+        std::max<size_t>(1, size_t{trees.num_features} * 2 + size_t{trees.num_cells} * 4);
+    size_t rows = kCompactScratchBytes / row_bytes;
+    for (const auto& batch : trees.batches) {  // keep thread positions within 32 bits
+      rows = std::min<size_t>(rows, std::numeric_limits<uint32_t>::max() / batch.num_pieces);
+    }
+    return std::max((rows / unit) * unit, unit);
+  }
+
+  MTL::ComputePipelineState* FastTreePipeline(const fast_tree_program::Batch& batch,
+                                              size_t tile_rows) {
+    using fast_tree_program::PipelineKind;
+    const uint32_t r = TreeRowsPerLane(batch, tile_rows);
+    const uint32_t kind_bits = static_cast<uint32_t>(batch.kind);
+    const uint32_t key = kind_bits | (batch.order << 2) | (r << 7) |
+                         (batch.has_pairs ? (1u << 11) : 0u) | (batch.use_cb ? (1u << 12) : 0u);
+    auto& pipeline = fast_tree_psos_[key];
+    if (!pipeline) {
+      detail_host::OwnGuard<MTL::FunctionConstantValues> fcv(
+          MTL::FunctionConstantValues::alloc()->init());
+      if (!fcv) throw std::runtime_error("failed to create Metal function constant values");
+      const uint32_t q = batch.order;
+      fcv->setConstantValue(&q, MTL::DataTypeUInt, NS::UInteger(0));
+      fcv->setConstantValue(&r, MTL::DataTypeUInt, NS::UInteger(1));
+      const char* fn = "quad_trees_gen";
+      if (batch.kind == PipelineKind::kOpenH3) {
+        fn = "quad_trees_oh3";
+      } else if (batch.kind == PipelineKind::kHybridOH3B3) {
+        fn = "quad_trees_hyb";
+      } else {
+        const bool use_pair = batch.has_pairs;
+        const bool use_cb = batch.use_cb;
+        fcv->setConstantValue(&use_pair, MTL::DataTypeBool, NS::UInteger(3));
+        fcv->setConstantValue(&use_cb, MTL::DataTypeBool, NS::UInteger(4));
+      }
+      auto p = detail_host::MakeSpecializedPipeline(device_, library_.get(), fn, fcv.get());
+      if (p->threadExecutionWidth() != tree_program::kRowBlock) {
+        throw std::runtime_error("unsupported Metal thread geometry for quadrature");
+      }
+      pipeline = std::move(p);
+    }
+    return pipeline.get();
+  }
+
+  // Creates everything that EncodeCompactTrees() needs, because that function must not throw.
+  void PrepareTreePipelines(const CompactTreeProgramBuffers& trees, size_t tile_rows,
+                            bool host_transpose) {
+    for (const auto& batch : trees.batches) (void)FastTreePipeline(batch, tile_rows);
+    if (host_transpose) return;
+    const size_t t0_idx = trees.has_t0 ? 1 : 0;
+    const bool use_tiled = tile_rows > tree_program::kRowBlock && trees.num_features >= 64;
+    if (use_tiled) {
+      if (!prepare_quad_keys_tiled_pso_) {
+        prepare_quad_keys_tiled_pso_ =
+            detail_host::MakePipeline(device_, library_.get(), "prepare_quad_keys_tiled_v2");
+      }
+      if (!prepare_quad_sums_pso_[t0_idx]) {
+        detail_host::OwnGuard<MTL::FunctionConstantValues> fcv(
+            MTL::FunctionConstantValues::alloc()->init());
+        if (!fcv) throw std::runtime_error("failed to create Metal function constant values");
+        const bool has_t0 = trees.has_t0;
+        fcv->setConstantValue(&has_t0, MTL::DataTypeBool, NS::UInteger(2));
+        prepare_quad_sums_pso_[t0_idx] = detail_host::MakeSpecializedPipeline(
+            device_, library_.get(), "prepare_quad_sums_v2", fcv.get());
+      }
+    } else if (!prepare_quad_pso_[t0_idx]) {
+      detail_host::OwnGuard<MTL::FunctionConstantValues> fcv(
+          MTL::FunctionConstantValues::alloc()->init());
+      if (!fcv) throw std::runtime_error("failed to create Metal function constant values");
+      const bool has_t0 = trees.has_t0;
+      fcv->setConstantValue(&has_t0, MTL::DataTypeBool, NS::UInteger(2));
+      prepare_quad_pso_[t0_idx] = detail_host::MakeSpecializedPipeline(
+          device_, library_.get(), "prepare_quad_v2", fcv.get());
+    }
+    if (!finish_quad_pso_) {
+      finish_quad_pso_ = detail_host::MakePipeline(device_, library_.get(), "finish_quad_v2");
+    }
+  }
+
+  void EncodeCompactTrees(MTL::ComputeCommandEncoder* enc, const CompiledModel& model, MTL::Buffer* x,
+                   MTL::Buffer* phis, MTL::Buffer* scratch, size_t num_rows, size_t tile_rows,
+                   uint32_t max_r) {
+    const CompactTreeProgramBuffers& trees = *model.compact_tree_program();
+    const size_t width = TreeBlockWidth(tile_rows);
+    const size_t sums_offset = TreeSumsOffset(trees, tile_rows, max_r);
+    const size_t row_cells = model.num_groups() * (model.num_cols() + 1);
+    const size_t t0_idx = trees.has_t0 ? 1 : 0;
+    const bool use_tiled = tile_rows > tree_program::kRowBlock && trees.num_features >= 64;
+
+    for (size_t row_offset = 0; row_offset < num_rows; row_offset += tile_rows) {
+      const size_t rows = std::min(tile_rows, num_rows - row_offset);
+      const size_t cur_blocks = PreparedTreeBlocks(rows, tile_rows, max_r);
+      const size_t cur_pairs = KeyPairsCount(cur_blocks);
+      FastTreeKernelParams params{
+          static_cast<uint32_t>(rows),
+          static_cast<uint32_t>(row_offset),
+          static_cast<uint32_t>(model.num_cols()),
+          static_cast<uint32_t>(model.num_groups()),
+          trees.num_features,
+          trees.num_cells,
+          0u,
+          0u,
+          0u,
+          static_cast<uint32_t>(width),
+          static_cast<uint32_t>(cur_blocks),
+      };
+
+      if (x) {
+        if (row_offset) enc->memoryBarrier(MTL::BarrierScopeBuffers);  // scratch reuse
+        if (use_tiled) {
+          enc->setComputePipelineState(prepare_quad_keys_tiled_pso_.get());
+          enc->setBuffer(x, 0, 0);
+          enc->setBuffer(trees.features.get(), 0, 1);
+          enc->setBuffer(trees.feat_cuts_meta.get(), 0, 2);
+          enc->setBuffer(trees.all_cuts.get(), 0, 3);
+          enc->setBuffer(scratch, 0, 4);
+          enc->setBytes(&params, sizeof(params), 5);
+          enc->dispatchThreadgroups(
+              MTL::Size::Make(cur_pairs, (size_t{trees.num_features} + 31) / 32, 1),
+              MTL::Size::Make(32, 8, 1));
+
+          enc->setComputePipelineState(prepare_quad_sums_pso_[t0_idx].get());
+          enc->setBuffer(x, 0, 0);
+          enc->setBuffer(trees.features.get(), 0, 1);
+          enc->setBuffer(scratch, sums_offset, 2);
+          enc->setBuffer(trees.t0_meta.get(), 0, 3);
+          enc->setBuffer(trees.t0_cuts.get(), 0, 4);
+          enc->setBuffer(trees.t0_vals.get(), 0, 5);
+          enc->setBytes(&params, sizeof(params), 6);
+          enc->dispatchThreads(MTL::Size::Make(cur_pairs * tree_program::kRowBlock,
+                                               trees.num_cells, 1),
+                               MTL::Size::Make(32, 8, 1));
+        } else {
+          enc->setComputePipelineState(prepare_quad_pso_[t0_idx].get());
+          enc->setBuffer(x, 0, 0);
+          enc->setBuffer(trees.features.get(), 0, 1);
+          enc->setBuffer(trees.feat_cuts_meta.get(), 0, 2);
+          enc->setBuffer(trees.all_cuts.get(), 0, 3);
+          enc->setBuffer(scratch, 0, 4);
+          enc->setBuffer(scratch, sums_offset, 5);
+          enc->setBuffer(trees.t0_meta.get(), 0, 6);
+          enc->setBuffer(trees.t0_cuts.get(), 0, 7);
+          enc->setBuffer(trees.t0_vals.get(), 0, 8);
+          enc->setBytes(&params, sizeof(params), 9);
+          const size_t x_threads = cur_blocks <= 1 ? width : cur_pairs * tree_program::kRowBlock;
+          const size_t tg_x = std::min<size_t>(x_threads, tree_program::kRowBlock);
+          enc->dispatchThreads(
+              MTL::Size::Make(x_threads, size_t{trees.num_features} + trees.num_cells, 1),
+              MTL::Size::Make(tg_x, 256 / tg_x, 1));
+        }
+        enc->memoryBarrier(MTL::BarrierScopeBuffers);
+      }
+
+      enc->setBuffer(scratch, 0, 0);
+      enc->setBuffer(trees.stream.get(), 0, 1);
+      enc->setBuffer(trees.tables.get(), 0, 2);
+      enc->setBuffer(trees.pieces.get(), 0, 3);
+      enc->setBuffer(scratch, sums_offset, 4);
+      for (const auto& batch : trees.batches) {
+        const uint32_t r = TreeRowsPerLane(batch, tile_rows);
+        const size_t block_rows = size_t{tree_program::kRowBlock} * r;
+        params.first_piece = batch.first_piece;
+        params.num_blocks = static_cast<uint32_t>((rows + block_rows - 1) / block_rows);
+        params.num_pieces = batch.num_pieces;
+        const size_t total_groups = size_t{batch.num_pieces} * params.num_blocks;
+        const size_t sgs_per_tg = total_groups <= 160 ? 1 : 4;
+        enc->setComputePipelineState(FastTreePipeline(batch, tile_rows));
+        enc->setBytes(&params, sizeof(params), 5);
+        enc->setBytes(&batch.qc, sizeof(fast_tree_program::QConst), 6);
+        enc->dispatchThreadgroups(
+            MTL::Size::Make((total_groups + sgs_per_tg - 1) / sgs_per_tg, 1, 1),
+            MTL::Size::Make(sgs_per_tg * tree_program::kRowBlock, 1, 1));
+      }
+
+      if (x) {
+        enc->memoryBarrier(MTL::BarrierScopeBuffers);
+        enc->setComputePipelineState(finish_quad_pso_.get());
+        enc->setBuffer(scratch, sums_offset, 0);
+        enc->setBuffer(trees.cells.get(), 0, 1);
+        enc->setBuffer(model.bias_buffer(), 0, 2);
+        enc->setBuffer(phis, 0, 3);
+        enc->setBytes(&params, sizeof(params), 4);
+        enc->dispatchThreadgroups(
+            MTL::Size::Make((row_cells + 31) / 32, (rows + 31) / 32, 1),
+            MTL::Size::Make(32, 8, 1));
+      }
+    }
+  }
+
+  // CPU versions of prepare_quad_v2 and finish_quad_v2 for a single small tile.
+  void PrepareTreeRows(const CompactTreeProgramBuffers& trees, size_t num_cols, size_t num_rows,
+                       uint32_t max_r, const float* X) {
+    const size_t width = TreeBlockWidth(num_rows);
+    const size_t scratch_blocks = PreparedTreeBlocks(num_rows, num_rows, max_r);
+    const size_t key_pairs = KeyPairsCount(scratch_blocks);
+    const size_t nf = trees.num_features;
+    const size_t nc = trees.num_cells;
+    const size_t sums_offset = TreeSumsOffset(trees, num_rows, max_r);
+
+    auto* base_ptr = static_cast<uint8_t*>(tree_scratch_shared_->contents());
+    auto* keys2 = reinterpret_cast<uint16_t*>(base_ptr);
+    auto* sums = reinterpret_cast<float*>(base_ptr + sums_offset);
+
+    const uint32_t* features = trees.host_features.data();
+    const uint32_t* fcm = trees.host_feat_cuts_meta.data();
+    const int32_t* all_cuts = trees.host_all_cuts.data();
+
+    for (size_t pb = 0; pb < key_pairs; ++pb) {
+      const size_t b0 = pb * 2;
+      const size_t b1 = b0 + 1;
+      const bool has_b1 = b1 < scratch_blocks;
+      const size_t r0_base = b0 * tree_program::kRowBlock;
+      const size_t r1_base = b1 * tree_program::kRowBlock;
+      for (size_t lf = 0; lf < nf; ++lf) {
+        const uint32_t col = features[lf];
+        const int32_t* cuts = all_cuts + fcm[2 * lf];
+        const uint32_t n_cuts = fcm[2 * lf + 1];
+        uint16_t* dst = keys2 + (pb * nf + lf) * width * 2;
+        for (size_t lane = 0; lane < width; ++lane) {
+          const size_t row0 = r0_base + lane;
+          const size_t row1 = r1_base + lane;
+          dst[2 * lane] =
+              row0 < num_rows
+                  ? fast_tree_program::QuantizeFeature(X[row0 * num_cols + col], cuts, n_cuts)
+                  : uint16_t{0};
+          dst[2 * lane + 1] =
+              (has_b1 && row1 < num_rows)
+                  ? fast_tree_program::QuantizeFeature(X[row1 * num_cols + col], cuts, n_cuts)
+                  : uint16_t{0};
+        }
+      }
+    }
+
+    std::memset(sums, 0, scratch_blocks * nc * width * sizeof(float));
+    if (trees.has_t0) {
+      const uint32_t* t0m = trees.host_t0_meta.data();
+      const uint32_t* t0c = trees.host_t0_cuts.data();
+      const float* t0v = trees.host_t0_vals.data();
+      for (size_t c = 0; c < nc; ++c) {
+        const uint32_t lf = t0m[4 * c];
+        if (lf == 0xFFFFFFFFu) continue;
+        const uint32_t col = features[lf];
+        const uint32_t* cuts = t0c + t0m[4 * c + 1];
+        const uint32_t n_cuts = t0m[4 * c + 2];
+        const uint32_t vb = t0m[4 * c + 3];
+        for (size_t blk = 0; blk < scratch_blocks; ++blk) {
+          const size_t r_base = blk * tree_program::kRowBlock;
+          float* dst = sums + (blk * nc + c) * width;
+          for (size_t lane = 0; lane < width; ++lane) {
+            const size_t row = r_base + lane;
+            if (row < num_rows) {
+              dst[lane] =
+                  fast_tree_program::EvalT0Value(X[row * num_cols + col], cuts, n_cuts, t0v, vb);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  void FinishTreeRows(const CompactTreeProgramBuffers& trees, const std::vector<double>& bias,
+                      size_t num_cols, size_t num_rows, uint32_t max_r, float* phis) const {
+    const size_t width = TreeBlockWidth(num_rows);
+    const size_t sums_offset = TreeSumsOffset(trees, num_rows, max_r);
+    const float* sums = reinterpret_cast<const float*>(
+        static_cast<const uint8_t*>(tree_scratch_shared_->contents()) + sums_offset);
+    const int32_t* cells = trees.host_cells.data();
+    for (size_t row = 0; row < num_rows; ++row) {
+      const float* block = sums + (row / width) * width * trees.num_cells + (row % width);
       const int32_t* cell = cells;
       for (double group_bias : bias) {
         for (size_t f = 0; f < num_cols; ++f, ++cell) {
@@ -1542,6 +2085,11 @@ class Explainer {
   detail_host::OwnGuard<MTL::ComputePipelineState> prepare_trees_pso_, finish_trees_pso_;
   // By rows per lane and position in tree_program::kOrders.
   detail_host::OwnGuard<MTL::ComputePipelineState> tree_pipelines_[2][std::size(tree_program::kOrders)];
+  detail_host::OwnGuard<MTL::ComputePipelineState> prepare_quad_pso_[2];
+  detail_host::OwnGuard<MTL::ComputePipelineState> prepare_quad_keys_tiled_pso_;
+  detail_host::OwnGuard<MTL::ComputePipelineState> prepare_quad_sums_pso_[2];
+  detail_host::OwnGuard<MTL::ComputePipelineState> finish_quad_pso_;
+  std::unordered_map<uint32_t, detail_host::OwnGuard<MTL::ComputePipelineState>> fast_tree_psos_;
   MTL::ComputePipelineState* pso_ = nullptr;
   MTL::ComputePipelineState* simdgroup_pso_ = nullptr;
   MTL::ComputePipelineState* output_fill_pso_ = nullptr;
@@ -1550,7 +2098,8 @@ class Explainer {
   MTL::ComputePipelineState* cell_reduce_pso_ = nullptr;
   MTL::Buffer* x_staging_ = nullptr;  // persistent, grown as needed
   MTL::Buffer* phis_buf_ = nullptr;   // persistent, grown as needed
-  MTL::Buffer* tree_scratch_buf_ = nullptr;  // keys, then sums
+  MTL::Buffer* tree_scratch_shared_ = nullptr;  // CPU+GPU keys2 & sums for small tiles
+  MTL::Buffer* tree_scratch_priv_ = nullptr;    // GPU-private keys2 & sums for large tiles
   MTL::Buffer* deterministic_partials_buf_ = nullptr;
   MTL::Buffer* deterministic_chunk_sums_buf_ = nullptr;
   // M4 Max Phase-2 tuning selected 256 for large ensembles; callers can retune.
