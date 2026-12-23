@@ -17,9 +17,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>  // posix_memalign, free
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <optional>
 #include <stdexcept>
@@ -61,6 +61,92 @@ ModelStorageMode ParseStorage(const std::string& value) {
   throw std::invalid_argument("model_storage must be 'shared' or 'private'");
 }
 
+// A NumPy owner's capsule returns its shared Metal buffer to this pool only
+// after the last view is gone. Bound total idle storage, including wide multiclass batches.
+struct OutputPool {
+  static constexpr size_t kMaxSlots = 2;
+  static constexpr size_t kMaxIdleBytes = size_t{320} * 1024 * 1024;
+
+  std::mutex mu;
+  MTL::Buffer* slots[kMaxSlots] = {nullptr, nullptr};
+  size_t count = 0;
+  bool alive = true;
+
+  MTL::Buffer* Acquire(MTL::Device* device, size_t padded) {
+    if (padded <= kMaxIdleBytes) {
+      const size_t max_acceptable = std::max(padded * 4, size_t{256} * 1024);
+      std::lock_guard<std::mutex> lock(mu);
+      size_t best = kMaxSlots;
+      for (size_t i = 0; i < count; ++i) {
+        const size_t cap = slots[i]->length();
+        if (cap >= padded && cap <= max_acceptable) {
+          if (best == kMaxSlots || cap < slots[best]->length()) best = i;
+        }
+      }
+      if (best < kMaxSlots) {
+        MTL::Buffer* b = slots[best];
+        slots[best] = slots[--count];
+        slots[count] = nullptr;
+        return b;
+      }
+    }
+    MTL::Buffer* b = device->newBuffer(padded, MTL::ResourceStorageModeShared);
+    if (!b) throw std::bad_alloc();
+    return b;
+  }
+
+  void Release(MTL::Buffer* b) noexcept {
+    if (!b) return;
+    MTL::Buffer* to_free[kMaxSlots];
+    size_t n = 0;
+    {
+      std::lock_guard<std::mutex> lock(mu);
+      if (!alive || b->length() > kMaxIdleBytes) {
+        to_free[n++] = b;
+      } else {
+        // Keep the latest allocation. Evict older ones until both limits fit.
+        size_t bytes = b->length();
+        for (size_t i = 0; i < count; ++i) bytes += slots[i]->length();
+        while (count == kMaxSlots || bytes > kMaxIdleBytes) {
+          to_free[n++] = slots[0];
+          bytes -= slots[0]->length();
+          slots[0] = slots[--count];
+          slots[count] = nullptr;
+        }
+        slots[count++] = b;
+      }
+    }
+    for (size_t i = 0; i < n; ++i) to_free[i]->release();
+  }
+
+  void Trim(bool shutdown = false) noexcept {
+    MTL::Buffer* to_free[kMaxSlots] = {};
+    size_t n = 0;
+    {
+      std::lock_guard<std::mutex> lock(mu);
+      if (shutdown) alive = false;
+      n = count;
+      for (size_t i = 0; i < count; ++i) {
+        to_free[i] = slots[i];
+        slots[i] = nullptr;
+      }
+      count = 0;
+    }
+    for (size_t i = 0; i < n; ++i) to_free[i]->release();
+  }
+
+  ~OutputPool() { Trim(); }
+};
+
+struct OutputCapsulePayload {
+  std::shared_ptr<OutputPool> pool;
+  MTL::Buffer* buffer = nullptr;
+
+  ~OutputCapsulePayload() {
+    if (buffer) pool->Release(buffer);
+  }
+};
+
 class NativeExplainer {
  public:
   NativeExplainer(Input1D<uint64_t> path_idx, Input1D<int64_t> feature_idx,
@@ -70,8 +156,10 @@ class NativeExplainer {
                   size_t num_groups, size_t num_features,
                   Input1D<double> intercepts, const std::string& kernel_spec,
                   bool kernel_is_metallib, const std::string& model_storage,
-                  const std::string& algorithm, const std::string& accumulation) {
+                  const std::string& algorithm, const std::string& accumulation,
+                  const std::string& tree_kernel) {
     const auto method = ParseAlgorithm(algorithm);
+    const auto preference = ParseTreeKernel(tree_kernel);
     if (num_groups == 0 || num_features == 0) {
       throw std::invalid_argument("num_groups and num_features must be positive");
     }
@@ -118,7 +206,12 @@ class NativeExplainer {
                                         : Explainer::LibraryKind::kSourceString);
     explainer_->set_accumulation_mode(ParseAccumulation(accumulation));
     model_ = explainer_->Compile(paths, num_groups, num_features, intercept_values,
-                                 ParseStorage(model_storage), method);
+                                 ParseStorage(model_storage), method, preference);
+    output_pool_ = std::make_shared<OutputPool>();
+  }
+
+  ~NativeExplainer() {
+    if (output_pool_) output_pool_->Trim(/*shutdown=*/true);
   }
 
   void Configure(std::optional<uint32_t> rows_per_simdgroup, uint32_t threads_per_threadgroup,
@@ -145,6 +238,9 @@ class NativeExplainer {
     if (matrix.shape(1) != model_->num_cols()) {
       throw std::invalid_argument("X feature count does not match compiled model");
     }
+    if (reinterpret_cast<uintptr_t>(matrix.data()) % alignof(float) != 0) {
+      throw std::invalid_argument("X must be aligned for float32 access");
+    }
     const size_t rows = matrix.shape(0);
     const size_t length = CheckedMul(
         CheckedMul(rows, model_->num_groups(), "output"), model_->num_cols() + 1,
@@ -154,21 +250,24 @@ class NativeExplainer {
     if (bytes > std::numeric_limits<size_t>::max() - page) {
       throw std::overflow_error("output size overflows");
     }
-    // Page-aligned and page-padded so the host wraps this exact allocation with
-    // bytesNoCopy: the GPU prefills and writes the caller-visible memory directly
-    // and the copy-back disappears.
+    // The Metal buffer backs both the GPU output and the returned NumPy array.
     const size_t padded = std::max(((bytes + page - 1) / page) * page, page);
-    void* raw = nullptr;
-    if (posix_memalign(&raw, page, padded) != 0) throw std::bad_alloc();
-    float* data = static_cast<float*>(raw);
-    nb::capsule owner(raw, [](void* pointer) noexcept { std::free(pointer); });
+    auto payload = std::make_unique<OutputCapsulePayload>();
+    payload->pool = output_pool_;
+    payload->buffer = output_pool_->Acquire(explainer_->device(), padded);
+    MTL::Buffer* out_mtl = payload->buffer;
+    float* data = static_cast<float*>(out_mtl->contents());
+    nb::capsule owner(payload.get(), [](void* pointer) noexcept {
+      delete static_cast<OutputCapsulePayload*>(pointer);
+    });
+    payload.release();  // owner now manages the buffer even if array creation fails
     Output output(data,
                   {rows, model_->num_groups(), model_->num_cols() + 1}, owner);
     ExplainTimings timings;
     {
       nb::gil_scoped_release release;
       timings = explainer_->Explain(*model_, matrix.data(), rows, data,
-                                    x_capacity_bytes, padded);
+                                    x_capacity_bytes, padded, out_mtl);
     }
     last_timings_ = timings;  // GIL held again: concurrent explains serialize here
     has_timings_ = true;
@@ -178,6 +277,7 @@ class NativeExplainer {
   void TrimBuffers() {
     EnsureSameProcess();
     nb::gil_scoped_release release;
+    if (output_pool_) output_pool_->Trim();
     explainer_->TrimPersistentBuffers();
   }
 
@@ -191,6 +291,7 @@ class NativeExplainer {
     out["x_zero_copy"] = last_timings_.x_zero_copy;
     out["output_zero_copy"] = last_timings_.output_zero_copy;
     out["dispatched"] = last_timings_.dispatched;
+    out["tree_kernel"] = nb::str(last_timings_.tree_kernel);
     out["deterministic_scratch_bytes"] = last_timings_.deterministic_scratch_bytes;
     out["deterministic_scratch_capacity_bytes"] =
         last_timings_.deterministic_scratch_capacity_bytes;
@@ -220,6 +321,7 @@ class NativeExplainer {
 
   std::unique_ptr<Explainer> explainer_;
   std::unique_ptr<CompiledModel> model_;
+  std::shared_ptr<OutputPool> output_pool_;
   pid_t pid_ = getpid();
   ExplainTimings last_timings_{};
   bool has_timings_ = false;
@@ -234,12 +336,14 @@ NB_MODULE(_native, module) {
                     Input1D<float>, Input1D<float>, Input1D<uint8_t>,
                     Input1D<double>, Input1D<float>, size_t, size_t,
                     Input1D<double>, const std::string&, bool,
-                    const std::string&, const std::string&, const std::string&>(),
+                    const std::string&, const std::string&, const std::string&,
+                    const std::string&>(),
            "path_idx"_a, "feature_idx"_a, "group"_a, "lower"_a, "upper"_a,
            "is_missing"_a, "zero_fraction"_a, "leaf"_a, "num_groups"_a,
            "num_features"_a, "intercepts"_a, "kernel_spec"_a,
            "kernel_is_metallib"_a, "model_storage"_a,
-           "algorithm"_a = AlgorithmName(kDefaultAlgorithm), "accumulation"_a = "atomic")
+           "algorithm"_a = AlgorithmName(kDefaultAlgorithm), "accumulation"_a = "atomic",
+           "tree_kernel"_a = TreeKernelName(TreeKernel::kAuto))
       .def("configure", &NativeExplainer::Configure,
            "rows_per_simdgroup"_a = nb::none(),
            "threads_per_threadgroup"_a = 256,

@@ -743,3 +743,1644 @@ kernel void reduce_chunks_serial(
                     cell.feature;
   phis[out] = sum;
 }
+
+// ---- Fast Fused Quadrature-TreeSHAP (v2) --------------------------------------
+// Uses 16-bit per-feature quantized cut bins (ushort2 keys), selective Left Gauss-Radau
+// (t = 0 folded into sums during prepare), zero-table OpenH3 7-split blocks on open
+// trees, and H3-PAIR 7-split blocks with zero-table open Enter/Pair-Root, 1*Q Open
+// Finish, compile-time cell folding, and compact B1/B2/B3 table rows on Q >= 5.
+constant constexpr uint kFastRootBlock     = 1u << 18;
+constant constexpr uint kFastIsPairBlk     = 1u << 19;
+constant constexpr uint kFastIsOpenPairBlk = 1u << 20;
+constant constexpr uint kFastB3NcShift     = 21u;
+constant constexpr uint kFastIsB3Blk       = 1u << 19;
+constant constexpr uint kFastIsOpenH2Blk   = 1u << 20;
+constant constexpr uint kFastNoCell        = 0xFFFFu;
+constant constexpr uint kFastFoldC0        = 0xFFFEu;
+constant constexpr uint kFastFoldSh        = 0xFFFDu;
+
+constant uint kFastQ       [[function_constant(0)]];
+constant uint kFastR       [[function_constant(1)]];
+constant bool kFastHasT0   [[function_constant(2)]];
+constant bool kFastUsePair [[function_constant(3)]];
+constant bool kFastUseCB   [[function_constant(4)]];
+
+struct FastTreeParams {  // must match FastTreeKernelParams in metal_host.hpp
+  uint num_rows;
+  uint row_offset;
+  uint num_cols;
+  uint num_groups;
+  uint num_features;
+  uint num_cells;
+  uint first_piece;
+  uint num_blocks;
+  uint num_pieces;
+  uint width;
+  uint scratch_blocks;  // blocks in sums (1 if tile_rows <= 32, else even)
+};
+
+struct FastTreeQConst {  // must match fast_tree_program::QConst in tree_program.h
+  float4 b3[16];
+  float weights[16];
+  float t[16];
+  float s[16];
+};
+
+inline uint FastFloatToUKey(float x) {
+  const uint bits = as_type<uint>(x);
+  if ((bits & 0x7FFFFFFFu) > 0x7F800000u) return 0u;
+  return (bits >> 31) ? (0u - bits) : (bits ^ 0x80000000u);
+}
+
+inline ushort FastQuantizeFeature(float val, device const int* cuts, uint n_cuts) {
+  const uint bits = as_type<uint>(val);
+  if ((bits & 0x7FFFFFFFu) > 0x7F800000u) return 0;
+  const int key = as_type<int>((bits >> 31) ? (0x80000000u - bits) : bits);
+  uint lo = 0u, hi = n_cuts;
+  while (lo < hi) {
+    const uint mid = (lo + hi) >> 1;
+    if (cuts[mid] <= key) lo = mid + 1u;
+    else hi = mid;
+  }
+  return ushort(lo + 1u);
+}
+
+inline float FastEvalT0(
+    device const float* X, uint row, uint row_offset, uint num_cols, uint col,
+    device const uint* cuts, uint nc, device const float* vals, uint vb, uint num_rows) {
+  if (row >= num_rows) return 0.0f;
+  const uint uk = FastFloatToUKey(X[ulong(row + row_offset) * num_cols + col]);
+  if (uk == 0u) return vals[vb + nc + 1u];
+  uint lo = 0u, hi = nc;
+  while (lo < hi) {
+    const uint m = (lo + hi) >> 1;
+    if (cuts[m] <= uk) lo = m + 1u;
+    else hi = m;
+  }
+  return vals[vb + lo];
+}
+
+[[max_total_threads_per_threadgroup(256)]]
+kernel void prepare_quad_v2(
+    device const float* X          [[buffer(0)]],
+    device const uint* features    [[buffer(1)]],
+    device const uint2* feat_cuts  [[buffer(2)]],
+    device const int* all_cuts     [[buffer(3)]],
+    device ushort2* keys2          [[buffer(4)]],
+    device float* sums             [[buffer(5)]],
+    device const uint4* t0_meta    [[buffer(6)]],
+    device const uint* t0_cuts     [[buffer(7)]],
+    device const float* t0_vals    [[buffer(8)]],
+    constant FastTreeParams& p     [[buffer(9)]],
+    uint2 id [[thread_position_in_grid]]) {
+  const uint lane = id.x % kSimdWidth;
+  const ulong pb = id.x / kSimdWidth;
+  const uint b0_idx = uint(pb * 2u);
+  const uint b1_idx = b0_idx + 1u;
+  const bool has_b1 = b1_idx < p.scratch_blocks;
+  const uint row0 = b0_idx * kSimdWidth + lane;
+  const uint row1 = b1_idx * kSimdWidth + lane;
+  if (id.y >= p.num_features) {
+    const uint cell = id.y - p.num_features;
+    float v0 = 0.0f, v1 = 0.0f;
+    if (kFastHasT0) {
+      const uint4 meta = t0_meta[cell];
+      if (meta.x != 0xFFFFFFFFu) {
+        const uint col = features[meta.x];
+        v0 = FastEvalT0(X, row0, p.row_offset, p.num_cols, col, t0_cuts + meta.y, meta.z,
+                        t0_vals, meta.w, p.num_rows);
+        if (has_b1) {
+          v1 = FastEvalT0(X, row1, p.row_offset, p.num_cols, col, t0_cuts + meta.y, meta.z,
+                          t0_vals, meta.w, p.num_rows);
+        }
+      }
+    }
+    const ulong off0 = (ulong(b0_idx) * p.num_cells + cell) * p.width + lane;
+    sums[off0] = v0;
+    if (has_b1) {
+      sums[(ulong(b1_idx) * p.num_cells + cell) * p.width + lane] = v1;
+    }
+    return;
+  }
+  const uint lf = id.y, col = features[lf];
+  const uint2 fc = feat_cuts[lf];
+  device const int* cuts = all_cuts + fc.x;
+  ushort q0 = 0, q1 = 0;
+  if (row0 < p.num_rows) {
+    q0 = FastQuantizeFeature(X[ulong(row0 + p.row_offset) * p.num_cols + col], cuts, fc.y);
+  }
+  if (has_b1 && row1 < p.num_rows) {
+    q1 = FastQuantizeFeature(X[ulong(row1 + p.row_offset) * p.num_cols + col], cuts, fc.y);
+  }
+  keys2[(pb * p.num_features + lf) * p.width + lane] = ushort2(q0, q1);
+}
+
+[[max_total_threads_per_threadgroup(256)]]
+kernel void prepare_quad_keys_tiled_v2(
+    device const float* X          [[buffer(0)]],
+    device const uint* features    [[buffer(1)]],
+    device const uint2* feat_cuts  [[buffer(2)]],
+    device const int* all_cuts     [[buffer(3)]],
+    device ushort2* keys2          [[buffer(4)]],
+    constant FastTreeParams& p     [[buffer(5)]],
+    uint2 tgid [[threadgroup_position_in_grid]],
+    uint2 tid  [[thread_position_in_threadgroup]]) {
+  threadgroup float xtile[32][33];
+  threadgroup uint col_cache[32];
+  if (tid.y == 0u) {
+    const uint lf = tgid.y * 32u + tid.x;
+    col_cache[tid.x] = (lf < p.num_features) ? features[lf] : 0u;
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  const uint lf_base = tgid.y * 32u, lane = tid.x;
+  const ulong pb = tgid.x;
+  ushort out_b[4][2];
+  #pragma unroll
+  for (uint sub = 0u; sub < 2u; ++sub) {
+    const uint row_base = uint(pb * 2u + sub) * 32u, f_col = col_cache[tid.x];
+    const bool f_valid = (lf_base + tid.x) < p.num_features;
+    #pragma unroll
+    for (uint r_off = tid.y; r_off < 32u; r_off += 8u) {
+      const uint row = row_base + r_off;
+      xtile[r_off][tid.x] =
+          (f_valid && row < p.num_rows) ? X[ulong(row + p.row_offset) * p.num_cols + f_col] : 0.0f;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const uint row = row_base + lane;
+    #pragma unroll
+    for (uint cs = 0u; cs < 4u; ++cs) {
+      const uint f_off = tid.y + cs * 8u, lf = lf_base + f_off;
+      ushort bin = 0;
+      if (lf < p.num_features && row < p.num_rows) {
+        const uint2 fc = feat_cuts[lf];
+        bin = FastQuantizeFeature(xtile[lane][f_off], all_cuts + fc.x, fc.y);
+      }
+      out_b[cs][sub] = bin;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+  }
+  #pragma unroll
+  for (uint cs = 0u; cs < 4u; ++cs) {
+    const uint lf = lf_base + tid.y + cs * 8u;
+    if (lf < p.num_features) {
+      keys2[(pb * p.num_features + lf) * p.width + lane] = ushort2(out_b[cs][0], out_b[cs][1]);
+    }
+  }
+}
+
+[[max_total_threads_per_threadgroup(256)]]
+kernel void prepare_quad_sums_v2(
+    device const float* X        [[buffer(0)]],
+    device const uint* features  [[buffer(1)]],
+    device float* sums           [[buffer(2)]],
+    device const uint4* t0_meta  [[buffer(3)]],
+    device const uint* t0_cuts   [[buffer(4)]],
+    device const float* t0_vals  [[buffer(5)]],
+    constant FastTreeParams& p   [[buffer(6)]],
+    uint2 id [[thread_position_in_grid]]) {
+  const uint lane = id.x % kSimdWidth;
+  const ulong pb = id.x / kSimdWidth;
+  const uint cell = id.y;
+  if (cell >= p.num_cells) return;
+  const uint b0_idx = uint(pb * 2u);
+  const uint b1_idx = b0_idx + 1u;
+  float v0 = 0.0f, v1 = 0.0f;
+  if (kFastHasT0) {
+    const uint4 meta = t0_meta[cell];
+    if (meta.x != 0xFFFFFFFFu) {
+      const uint col = features[meta.x];
+      const uint row0 = b0_idx * kSimdWidth + lane;
+      const uint row1 = b1_idx * kSimdWidth + lane;
+      v0 = FastEvalT0(X, row0, p.row_offset, p.num_cols, col, t0_cuts + meta.y, meta.z,
+                      t0_vals, meta.w, p.num_rows);
+      v1 = FastEvalT0(X, row1, p.row_offset, p.num_cols, col, t0_cuts + meta.y, meta.z,
+                      t0_vals, meta.w, p.num_rows);
+    }
+  }
+  const ulong off0 = (ulong(b0_idx) * p.num_cells + cell) * p.width + lane;
+  const ulong off1 = (ulong(b1_idx) * p.num_cells + cell) * p.width + lane;
+  sums[off0] = v0;
+  sums[off1] = v1;
+}
+
+[[max_total_threads_per_threadgroup(256)]]
+kernel void finish_quad_v2(
+    device const float* sums    [[buffer(0)]],
+    device const int* cells     [[buffer(1)]],
+    device const float* bias    [[buffer(2)]],
+    device float* phis          [[buffer(3)]],
+    constant FastTreeParams& p  [[buffer(4)]],
+    uint2 tgid [[threadgroup_position_in_grid]],
+    uint2 tid  [[thread_position_in_threadgroup]]) {
+  threadgroup float tile[32][33];
+  threadgroup int cell_cache[32];
+  const uint row_block = tgid.y, col_base = tgid.x * 32u;
+  const uint row_stride = p.num_groups * (p.num_cols + 1u);
+  const uint lane = tid.x;
+  if (tid.y == 0u) {
+    const uint oc = col_base + lane;
+    cell_cache[lane] = (oc < row_stride) ? cells[oc] : -1;
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  const uint row_load = row_block * 32u + lane;
+  const ulong sum_base = ulong(row_block) * p.num_cells * p.width + lane;
+  #pragma unroll
+  for (uint c_off = tid.y; c_off < 32u; c_off += 8u) {
+    float v = 0.0f;
+    if (row_load < p.num_rows) {
+      const int cell = cell_cache[c_off];
+      if (cell >= 0) {
+        v = sums[sum_base + ulong(uint(cell)) * p.width];
+      } else if (cell <= -2) {
+        v = bias[uint(-2 - cell)];
+      }
+    }
+    tile[c_off][lane] = v;
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  const uint out_col = col_base + tid.x;
+  if (out_col < row_stride) {
+    #pragma unroll
+    for (uint r_off = tid.y; r_off < 32u; r_off += 8u) {
+      const uint row = row_block * 32u + r_off;
+      if (row < p.num_rows) {
+        phis[ulong(row + p.row_offset) * row_stride + out_col] = tile[tid.x][r_off];
+      }
+    }
+  }
+}
+
+inline uint FastOpenBin16(uint bin, uint word) {
+  return ((bin - (word >> 31)) >= (word & 0xFFFFu)) ? 1u : 0u;
+}
+
+inline uint FastSplitState16Raw(uint bin, uint w0, uint w1) {
+  const uint lo = w0 & 0xFFFFu, cut_w = w0 >> 16, hi_w = w1 & 0xFFFFu, off = bin - lo;
+  return (bin == 0u) ? (w1 >> 30) : (uint(off >= cut_w) + uint(off >= hi_w));
+}
+
+inline uint FastSplitState16Scaled(uint bin, uint w0, uint w1, uint stride) {
+  return FastSplitState16Raw(bin, w0, w1) * stride;
+}
+
+template <uint R>
+struct FastKeyLoader;
+
+template <>
+struct FastKeyLoader<1> {
+  static inline void LoadBins(device const ushort2* x2, uint col, uint width, uint, uint odd,
+                              thread uint (&b)[1]) {
+    const ushort2 k2 = x2[col * width];
+    b[0] = odd ? uint(k2.y) : uint(k2.x);
+  }
+  static inline void LoadOpenBit(device const ushort2* x2, uint word, uint width, uint, uint odd,
+                                 uint bit, thread uint (&mask)[1]) {
+    const uint col = (word >> 16) & 0x7FFFu;
+    const ushort2 k2 = x2[col * width];
+    mask[0] |= FastOpenBin16(odd ? uint(k2.y) : uint(k2.x), word) << bit;
+  }
+};
+
+template <>
+struct FastKeyLoader<2> {
+  static inline void LoadBins(device const ushort2* x2, uint col, uint width, uint, uint,
+                              thread uint (&b)[2]) {
+    const ushort2 k2 = x2[col * width];
+    b[0] = uint(k2.x);
+    b[1] = uint(k2.y);
+  }
+  static inline void LoadOpenBit(device const ushort2* x2, uint word, uint width, uint, uint,
+                                 uint bit, thread uint (&mask)[2]) {
+    const uint col = (word >> 16) & 0x7FFFu;
+    const ushort2 k2 = x2[col * width];
+    mask[0] |= FastOpenBin16(uint(k2.x), word) << bit;
+    mask[1] |= FastOpenBin16(uint(k2.y), word) << bit;
+  }
+};
+
+template <>
+struct FastKeyLoader<4> {
+  static inline void LoadBins(device const ushort2* x2, uint col, uint width, uint num_features,
+                              uint, thread uint (&b)[4]) {
+    const ushort2 k2a = x2[col * width];
+    const ushort2 k2b = x2[(col + num_features) * width];
+    b[0] = uint(k2a.x);
+    b[1] = uint(k2a.y);
+    b[2] = uint(k2b.x);
+    b[3] = uint(k2b.y);
+  }
+  static inline void LoadOpenBit(device const ushort2* x2, uint word, uint width,
+                                 uint num_features, uint, uint bit, thread uint (&mask)[4]) {
+    const uint col = (word >> 16) & 0x7FFFu;
+    const ushort2 k2a = x2[col * width];
+    const ushort2 k2b = x2[(col + num_features) * width];
+    mask[0] |= FastOpenBin16(uint(k2a.x), word) << bit;
+    mask[1] |= FastOpenBin16(uint(k2a.y), word) << bit;
+    mask[2] |= FastOpenBin16(uint(k2b.x), word) << bit;
+    mask[3] |= FastOpenBin16(uint(k2b.y), word) << bit;
+  }
+};
+
+template <uint R>
+inline void FastLoadBins(device const ushort2* x2, uint col, uint width, uint num_features,
+                         uint odd, thread uint (&b)[R]) {
+  FastKeyLoader<R>::LoadBins(x2, col, width, num_features, odd, b);
+}
+
+template <uint R>
+inline void FastLoadOpenMaskBit(device const ushort2* x2, uint word, uint width, uint num_features,
+                                uint odd, uint bit, thread uint (&mask)[R]) {
+  FastKeyLoader<R>::LoadOpenBit(x2, word, width, num_features, odd, bit, mask);
+}
+
+inline uint FastUnpackStride(uint code, uint row_len) {
+  const uint mult = (code <= 4u) ? code : ((code == 5u) ? 6u : 9u);
+  return mult * row_len;
+}
+
+template <uint Q, uint R>
+inline void FastOpenH3Impl(
+    device const ushort2* keys2, device const uint4* stream, device const float* tables,
+    device const uint* pieces, device atomic_float* sums, constant FastTreeParams& p,
+    constant FastTreeQConst& qc, uint group, uint lane) {
+  const uint block = group % p.num_blocks;
+  const uint piece_idx = group / p.num_blocks;
+  if (piece_idx >= p.num_pieces) return;
+  if (block * kSimdWidth * R + lane >= p.num_rows) return;
+
+  const ulong pb = (R == 1) ? ulong(block >> 1) : ((R == 2) ? ulong(block) : ulong(block) * 2ul);
+  const uint odd = (R == 1) ? (block & 1u) : 0u;
+  device const ushort2* x2 = keys2 + (pb * p.num_features) * p.width + lane;
+  device atomic_float* out = sums + ulong(block) * R * p.num_cells * p.width + lane;
+  device const uint4* next = stream + pieces[p.first_piece + piece_idx];
+
+  float stack[kMaxStack + 1][R][Q];
+  float P[R][Q], S[R][Q] = {};
+  uint states[R] = {};
+  uint depth = 0;
+
+  for (;;) {
+    const uint4 hdr = *(next++);
+    const uint flags = hdr.x;
+    uint nfin = flags & 0xFFu;
+    while (nfin >= 2u) {
+      const uint4 f2 = *(next++);
+      for (uint fi = 0; fi < 2u; ++fi) {
+        const uint tbl = fi == 0u ? f2.x : f2.z;
+        const uint cw  = fi == 0u ? f2.y : f2.w;
+        const uint cell = cw & 0xFFFFu, swap = (cw >> 30) & 1u;
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          const uint st = states[r] & 1u;
+          states[r] >>= 1;
+          device const float* c = tables + tbl + st * Q;
+          const bool hit_S = (st != swap);
+          float phi = 0.0f;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float first = stack[depth][r][k], srk = S[r][k];
+            phi = hit_S ? fma(srk, c[k], phi - first) : fma(first, c[k], phi - srk);
+            S[r][k] = srk + first;
+          }
+          atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                    memory_order_relaxed);
+        }
+        --depth;
+      }
+      nfin -= 2u;
+    }
+    if (nfin != 0u) {
+      const uint2 f1 = (next++)->xy;
+      const uint cell = f1.y & 0xFFFFu, swap = (f1.y >> 30) & 1u;
+      #pragma unroll
+      for (uint r = 0; r < R; ++r) {
+        const uint st = states[r] & 1u;
+        states[r] >>= 1;
+        device const float* c = tables + f1.x + st * Q;
+        const bool hit_S = (st != swap);
+        float phi = 0.0f;
+        #pragma unroll
+        for (uint k = 0; k < Q; ++k) {
+          const float first = stack[depth][r][k], srk = S[r][k];
+          phi = hit_S ? fma(srk, c[k], phi - first) : fma(first, c[k], phi - srk);
+          S[r][k] = srk + first;
+        }
+        atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                  memory_order_relaxed);
+      }
+      --depth;
+    }
+    if (flags & kEndOfPiece) return;
+
+    const bool fresh = (flags & kFreshTree) != 0u;
+    #pragma unroll
+    for (uint r = 0; r < R; ++r) {
+      #pragma unroll
+      for (uint k = 0; k < Q; ++k) {
+        const float second = stack[depth][r][k];
+        stack[depth][r][k] = S[r][k];
+        P[r][k] = fresh ? qc.weights[k] : second;
+      }
+    }
+
+    for (uint n = (flags >> 8) & 0xFFu; n != 0u; --n) {
+      const uint4 ent = *(next++);
+      ++depth;
+      uint gm[R] = {};
+      FastLoadOpenMaskBit<R>(x2, ent.x, p.width, p.num_features, odd, 0u, gm);
+      if (ent.w != 0u) {
+        const float z0 = as_type<float>(ent.y), z1 = as_type<float>(ent.z);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          states[r] = (states[r] << 1) | gm[r];
+          const float t0 = (gm[r] == 0u) ? 1.0f : 0.0f;
+          const float t1 = (gm[r] == 1u) ? 1.0f : 0.0f;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float pk = P[r][k], sk = qc.s[k], tk = qc.t[k];
+            stack[depth][r][k] = pk * fma(sk, z1, t1 * tk);
+            P[r][k] = pk * fma(sk, z0, t0 * tk);
+          }
+        }
+      } else {
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          states[r] = (states[r] << 1) | gm[r];
+          device const float* factor = tables + ent.y + gm[r] * (2u * Q);
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            stack[depth][r][k] = P[r][k] * factor[Q + k];
+            P[r][k] *= factor[k];
+          }
+        }
+      }
+    }
+
+    if (flags & kFastIsOpenH2Blk) {
+      const uint4 p0 = next[0];
+      const uint c0 = hdr.y & 0xFFFFu, c1 = hdr.y >> 16, c2 = hdr.z & 0xFFFFu;
+      device const uint4* blk = next;
+      next += 4;
+      uint mask[R] = {};
+      FastLoadOpenMaskBit<R>(x2, p0.x, p.width, p.num_features, odd, 0u, mask);
+      if (c1 != kFastNoCell) FastLoadOpenMaskBit<R>(x2, p0.y, p.width, p.num_features, odd, 1u, mask);
+      if (c2 != kFastNoCell) FastLoadOpenMaskBit<R>(x2, p0.z, p.width, p.num_features, odd, 2u, mask);
+      const float4 p2 = as_type<float4>(blk[1]);
+      const float4 p3 = as_type<float4>(blk[2]);
+      const float2 p4xy = as_type<float2>(blk[3].xy);
+      const float A1 = fma(p2.z, p3.z, p2.w * p3.w);
+      const float A2 = fma(p3.x, p4xy.x, p3.y * p4xy.y);
+      const float a0 = fma(p2.x, A1, p2.y * A2);
+      #pragma unroll
+      for (uint r = 0; r < R; ++r) {
+        float M0 = 0.0f, M1 = 0.0f;
+        #pragma unroll
+        for (uint k = 0; k < Q; ++k) {
+          const float pk = P[r][k], sk = qc.s[k], tk = qc.t[k];
+          M0 = fma(sk * sk, pk, M0);
+          M1 = fma(sk * tk, pk, M1);
+        }
+        const uint m = mask[r], c_off = r * p.num_cells;
+        const float eh1 = (m & 2u) ? p3.w : p3.z;
+        const float eh2 = (m & 4u) ? p4xy.y : p4xy.x;
+        if (c1 != kFastNoCell) {
+          atomic_fetch_add_explicit(&out[(c1 + c_off) * p.width],
+                                    (eh1 - A1) * (p2.x * M0 + ((m & 1u) ? 0.0f : M1)),
+                                    memory_order_relaxed);
+        }
+        if (c2 != kFastNoCell) {
+          atomic_fetch_add_explicit(&out[(c2 + c_off) * p.width],
+                                    (eh2 - A2) * (p2.y * M0 + ((m & 1u) ? M1 : 0.0f)),
+                                    memory_order_relaxed);
+        }
+        const float eB0 = fma(p2.x, eh1, p2.y * eh2);
+        const float Ah = (m & 1u) ? A2 : A1;
+        const float a2 = (m & 1u) ? eh2 : eh1;
+        atomic_fetch_add_explicit(&out[(c0 + c_off) * p.width],
+                                  fma(Ah - a0, M0, (a2 - eB0) * M1), memory_order_relaxed);
+        if ((flags & kFastRootBlock) == 0u) {
+          const float a1 = eB0 + Ah;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float sk = qc.s[k], tk = qc.t[k];
+            S[r][k] = P[r][k] * fma(sk * sk, a0, fma(sk * tk, a1, tk * tk * a2));
+          }
+        }
+      }
+      continue;
+    }
+
+    const uint4 p0 = next[0], p1 = next[1];
+    const uint c0 = hdr.y & 0xFFFFu, c1 = hdr.y >> 16;
+    const uint c2 = hdr.z & 0xFFFFu, c3 = hdr.z >> 16;
+    const uint c4 = hdr.w & 0xFFFFu, c5 = hdr.w >> 16, c6 = p0.w;
+
+    uint mask[R] = {};
+    FastLoadOpenMaskBit<R>(x2, p0.x, p.width, p.num_features, odd, 0u, mask);
+    FastLoadOpenMaskBit<R>(x2, p0.y, p.width, p.num_features, odd, 1u, mask);
+    FastLoadOpenMaskBit<R>(x2, p0.z, p.width, p.num_features, odd, 2u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.x, p.width, p.num_features, odd, 3u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.y, p.width, p.num_features, odd, 4u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.z, p.width, p.num_features, odd, 5u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.w, p.width, p.num_features, odd, 6u, mask);
+    device const uint4* blk = next;
+    next += 7;
+
+    const float4 p2 = as_type<float4>(blk[2]);
+    const float4 p3 = as_type<float4>(blk[3]);
+    const float4 p4 = as_type<float4>(blk[4]);
+    const float4 p5 = as_type<float4>(blk[5]);
+    const float2 p6 = as_type<float2>(blk[6].xy);
+    const float A1 = fma(p2.z, p3.z, p2.w * p3.w);
+    const float A2 = fma(p3.x, p4.x, p3.y * p4.y);
+    const float a0 = fma(p2.x, A1, p2.y * A2);
+
+    #pragma unroll
+    for (uint r = 0; r < R; ++r) {
+      float M0 = 0.0f, M1 = 0.0f, M2 = 0.0f;
+      #pragma unroll
+      for (uint k = 0; k < Q; ++k) {
+        const float4 b3 = qc.b3[k];
+        const float pk = P[r][k];
+        M0 = fma(b3.x, pk, M0);
+        M1 = fma(b3.y, pk, M1);
+        M2 = fma(b3.z, pk, M2);
+      }
+      const uint m = mask[r];
+      const uint c_off = r * p.num_cells;
+
+      const float M1_0 = p2.x * M0 + ((m & 1u) ? 0.0f : M1);
+      const float M1_1 = p2.x * M1 + ((m & 1u) ? 0.0f : M2);
+      const float h3 = (m & 8u) ? p4.w : p4.z;
+      const float h4 = (m & 16u) ? p5.y : p5.x;
+      if (c3 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c3 + c_off) * p.width],
+                                  (h3 - p3.z) * (p2.z * M1_0 + ((m & 2u) ? 0.0f : M1_1)),
+                                  memory_order_relaxed);
+      }
+      if (c4 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c4 + c_off) * p.width],
+                                  (h4 - p3.w) * (p2.w * M1_0 + ((m & 2u) ? M1_1 : 0.0f)),
+                                  memory_order_relaxed);
+      }
+      const float zh1 = fma(p2.z, h3, p2.w * h4);
+      const float eh1 = (m & 2u) ? p3.w : p3.z;
+      const float C1 = (m & 2u) ? h4 : h3;
+      const float B1 = zh1 + eh1;
+      if (c1 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c1 + c_off) * p.width],
+                                  fma(eh1 - A1, M1_0, (C1 - zh1) * M1_1), memory_order_relaxed);
+      }
+
+      const float M2_0 = p2.y * M0 + ((m & 1u) ? M1 : 0.0f);
+      const float M2_1 = p2.y * M1 + ((m & 1u) ? M2 : 0.0f);
+      const float h5 = (m & 32u) ? p5.w : p5.z;
+      const float h6 = (m & 64u) ? p6.y : p6.x;
+      if (c5 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c5 + c_off) * p.width],
+                                  (h5 - p4.x) * (p3.x * M2_0 + ((m & 4u) ? 0.0f : M2_1)),
+                                  memory_order_relaxed);
+      }
+      if (c6 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c6 + c_off) * p.width],
+                                  (h6 - p4.y) * (p3.y * M2_0 + ((m & 4u) ? M2_1 : 0.0f)),
+                                  memory_order_relaxed);
+      }
+      const float zh2 = fma(p3.x, h5, p3.y * h6);
+      const float eh2 = (m & 4u) ? p4.y : p4.x;
+      const float C2 = (m & 4u) ? h6 : h5;
+      const float B2 = zh2 + eh2;
+      if (c2 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c2 + c_off) * p.width],
+                                  fma(eh2 - A2, M2_0, (C2 - zh2) * M2_1), memory_order_relaxed);
+      }
+
+      const float eB0 = fma(p2.x, B1, p2.y * B2);
+      const float eC0 = fma(p2.x, C1, p2.y * C2);
+      const float Ah = (m & 1u) ? A2 : A1;
+      const float Bh = (m & 1u) ? B2 : B1;
+      const float a3 = (m & 1u) ? C2 : C1;
+      atomic_fetch_add_explicit(&out[(c0 + c_off) * p.width],
+                                fma(Ah - a0, M0, fma(Bh - eB0, M1, (a3 - eC0) * M2)),
+                                memory_order_relaxed);
+
+      if ((flags & kFastRootBlock) == 0u) {
+        const float a1 = eB0 + Ah, a2 = eC0 + Bh;
+        #pragma unroll
+        for (uint k = 0; k < Q; ++k) {
+          const float4 b3 = qc.b3[k];
+          S[r][k] = P[r][k] * fma(b3.x, a0, fma(b3.y, a1, fma(b3.z, a2, b3.w * a3)));
+        }
+      }
+    }
+  }
+}
+
+template <uint Q, uint R, bool UsePair, bool UseCB>
+inline void FastGenImpl(
+    device const ushort2* keys2, device const uint4* stream, device const float* tables,
+    device const uint* pieces, device atomic_float* sums, constant FastTreeParams& p,
+    constant FastTreeQConst& qc, uint group, uint lane) {
+  const uint block = group % p.num_blocks;
+  const uint piece_idx = group / p.num_blocks;
+  if (piece_idx >= p.num_pieces) return;
+  if (block * kSimdWidth * R + lane >= p.num_rows) return;
+
+  const ulong pb = (R == 1) ? ulong(block >> 1) : ((R == 2) ? ulong(block) : ulong(block) * 2ul);
+  const uint odd = (R == 1) ? (block & 1u) : 0u;
+  device const ushort2* x2 = keys2 + (pb * p.num_features) * p.width + lane;
+  device atomic_float* out = sums + ulong(block) * R * p.num_cells * p.width + lane;
+  device const uint4* next = stream + pieces[p.first_piece + piece_idx];
+
+  float stack[kMaxStack + 1][R][Q];
+  float P[R][Q], S[R][Q] = {};
+  ulong states[R] = {};
+  uint depth = 0;
+
+  for (;;) {
+    const uint4 hdr = *(next++);
+    const uint flags = hdr.x;
+
+    uint nfin = flags & 0xFFu;
+    while (nfin >= 2u) {
+      const uint4 f2 = *(next++);
+      for (uint fi = 0; fi < 2u; ++fi) {
+        const uint tbl = fi == 0u ? f2.x : f2.z;
+        const uint cw  = fi == 0u ? f2.y : f2.w;
+        const uint cell = cw & 0xFFFFu;
+        if (cw & 0x80000000u) {
+          const uint swap = (cw >> 30) & 1u;
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) {
+            const uint st = uint(states[r] & 3u);
+            states[r] >>= 2;
+            device const float* c = tables + tbl + st * Q;
+            const bool hit_S = (st != swap);
+            float phi = 0.0f;
+            #pragma unroll
+            for (uint k = 0; k < Q; ++k) {
+              const float first = stack[depth][r][k], srk = S[r][k];
+              phi = hit_S ? fma(srk, c[k], phi - first) : fma(first, c[k], phi - srk);
+              S[r][k] = srk + first;
+            }
+            atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                      memory_order_relaxed);
+          }
+        } else {
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) {
+            device const float* c = tables + tbl + uint(states[r] & 3u) * (2u * Q);
+            states[r] >>= 2;
+            float phi = 0.0f;
+            #pragma unroll
+            for (uint k = 0; k < Q; ++k) {
+              const float first = stack[depth][r][k];
+              phi = fma(S[r][k], c[k], fma(first, c[Q + k], phi));
+              S[r][k] += first;
+            }
+            atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                      memory_order_relaxed);
+          }
+        }
+        --depth;
+      }
+      nfin -= 2u;
+    }
+    if (nfin != 0u) {
+      const uint2 f1 = (next++)->xy;
+      const uint cw = f1.y, cell = cw & 0xFFFFu;
+      if (cw & 0x80000000u) {
+        const uint swap = (cw >> 30) & 1u;
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          const uint st = uint(states[r] & 3u);
+          states[r] >>= 2;
+          device const float* c = tables + f1.x + st * Q;
+          const bool hit_S = (st != swap);
+          float phi = 0.0f;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float first = stack[depth][r][k], srk = S[r][k];
+            phi = hit_S ? fma(srk, c[k], phi - first) : fma(first, c[k], phi - srk);
+            S[r][k] = srk + first;
+          }
+          atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                    memory_order_relaxed);
+        }
+      } else {
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          device const float* c = tables + f1.x + uint(states[r] & 3u) * (2u * Q);
+          states[r] >>= 2;
+          float phi = 0.0f;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float first = stack[depth][r][k];
+            phi = fma(S[r][k], c[k], fma(first, c[Q + k], phi));
+            S[r][k] += first;
+          }
+          atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                    memory_order_relaxed);
+        }
+      }
+      --depth;
+    }
+    if (flags & kEndOfPiece) return;
+
+    const bool fresh = (flags & kFreshTree) != 0u;
+    #pragma unroll
+    for (uint r = 0; r < R; ++r) {
+      #pragma unroll
+      for (uint k = 0; k < Q; ++k) {
+        const float second = stack[depth][r][k];
+        stack[depth][r][k] = S[r][k];
+        P[r][k] = fresh ? qc.weights[k] : second;
+      }
+    }
+
+    for (uint n = (flags >> 8) & 0xFFu; n != 0u; --n) {
+      const uint4 ent = *(next++);
+      ++depth;
+      if (ent.w != 0u) {
+        uint gm[R] = {};
+        FastLoadOpenMaskBit<R>(x2, ent.x, p.width, p.num_features, odd, 0u, gm);
+        const float z0 = as_type<float>(ent.y), z1 = as_type<float>(ent.z);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          states[r] = (states[r] << 2) | gm[r];
+          const float t0 = (gm[r] == 0u) ? 1.0f : 0.0f;
+          const float t1 = (gm[r] == 1u) ? 1.0f : 0.0f;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float pk = P[r][k], sk = qc.s[k], tk = qc.t[k];
+            stack[depth][r][k] = pk * fma(sk, z1, t1 * tk);
+            P[r][k] = pk * fma(sk, z0, t0 * tk);
+          }
+        }
+      } else {
+        uint b[R];
+        FastLoadBins<R>(x2, (ent.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          const uint st = FastSplitState16Raw(b[r], ent.x, ent.y);
+          states[r] = (states[r] << 2) | st;
+          device const float* factor = tables + ent.z + st * (2u * Q);
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            stack[depth][r][k] = P[r][k] * factor[Q + k];
+            P[r][k] *= factor[k];
+          }
+        }
+      }
+    }
+
+    if (UsePair) {
+      if (flags & (kFastIsPairBlk | kFastIsOpenPairBlk)) {
+        const bool is_open0 = (flags & kFastIsOpenPairBlk) != 0u;
+        const uint4 p0 = next[0], p1 = next[1];
+        const uint ncL = UseCB ? (p1.w & 3u) : 3u;
+        const uint ncR = UseCB ? ((p1.w >> 2) & 3u) : 3u;
+        const uint row_lenL = UseCB ? ((ncL + 1u) * Q) : (4u * Q);
+        const uint row_lenR = UseCB ? ((ncR + 1u) * Q) : (4u * Q);
+
+        uint row0[R] = {};
+        if (is_open0) {
+          FastLoadOpenMaskBit<R>(x2, hdr.y, p.width, p.num_features, odd, 0u, row0);
+        } else {
+          uint b[R];
+          FastLoadBins<R>(x2, (p0.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) {
+            row0[r] = hdr.y + FastSplitState16Scaled(b[r], p0.x, p0.y, 4u * Q);
+          }
+        }
+
+        float phi0[R], sh_phi[R];
+        // LEFT HALF
+        {
+          const uint cL_pack = p1.y >> 16;
+          const uint sL0 = FastUnpackStride(cL_pack & 7u, row_lenL);
+          const uint sL1 = FastUnpackStride((cL_pack >> 3) & 7u, row_lenL);
+          const uint sL2 = FastUnpackStride((cL_pack >> 6) & 7u, row_lenL);
+          const uint4 p2 = next[2], p3 = next[3];
+          uint rowL[R];
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) rowL[r] = p0.z;
+          uint b[R];
+          if (sL0 != 0u) {
+            FastLoadBins<R>(x2, (p2.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+            #pragma unroll
+            for (uint r = 0; r < R; ++r) rowL[r] += FastSplitState16Scaled(b[r], p2.x, p2.y, sL0);
+          }
+          if (sL1 != 0u) {
+            FastLoadBins<R>(x2, (p2.w >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+            #pragma unroll
+            for (uint r = 0; r < R; ++r) rowL[r] += FastSplitState16Scaled(b[r], p2.z, p2.w, sL1);
+          }
+          if (sL2 != 0u) {
+            FastLoadBins<R>(x2, (p3.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+            #pragma unroll
+            for (uint r = 0; r < R; ++r) rowL[r] += FastSplitState16Scaled(b[r], p3.x, p3.y, sL2);
+          }
+          const uint cL0 = hdr.z >> 16, cL1 = hdr.w & 0xFFFFu, cL2 = hdr.w >> 16;
+          const float z0 = as_type<float>(p0.x);
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) {
+            device const float* cL = tables + rowL[r];
+            float p0_acc = 0.0f, pL0 = 0.0f, pL1 = 0.0f, pL2 = 0.0f;
+            if (is_open0) {
+              const float efL = (row0[r] == 0u) ? (1.0f - z0) : (-z0);
+              const bool hitL = (row0[r] == 0u);
+              if (UseCB) {
+                if (ncL == 1u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pks = pk * qc.s[k];
+                    const float pL = hitL ? fma(pks, z0, pk * qc.t[k]) : (pks * z0), ck0 = cL[k];
+                    S[r][k] = pL * ck0;
+                    p0_acc = fma(pks, ck0, p0_acc);
+                    pL0 = fma(pL, cL[Q + k], pL0);
+                  }
+                } else if (ncL == 2u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pks = pk * qc.s[k];
+                    const float pL = hitL ? fma(pks, z0, pk * qc.t[k]) : (pks * z0), ck0 = cL[k];
+                    S[r][k] = pL * ck0;
+                    p0_acc = fma(pks, ck0, p0_acc);
+                    pL0 = fma(pL, cL[Q + k], pL0);
+                    pL1 = fma(pL, cL[2u * Q + k], pL1);
+                  }
+                } else {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pks = pk * qc.s[k];
+                    const float pL = hitL ? fma(pks, z0, pk * qc.t[k]) : (pks * z0), ck0 = cL[k];
+                    S[r][k] = pL * ck0;
+                    p0_acc = fma(pks, ck0, p0_acc);
+                    pL0 = fma(pL, cL[Q + k], pL0);
+                    pL1 = fma(pL, cL[2u * Q + k], pL1);
+                    pL2 = fma(pL, cL[3u * Q + k], pL2);
+                  }
+                }
+              } else {
+                #pragma unroll
+                for (uint k = 0; k < Q; ++k) {
+                  const float pk = P[r][k], pks = pk * qc.s[k];
+                  const float pL = hitL ? fma(pks, z0, pk * qc.t[k]) : (pks * z0), ck0 = cL[k];
+                  S[r][k] = pL * ck0;
+                  p0_acc = fma(pks, ck0, p0_acc);
+                  pL0 = fma(pL, cL[Q + k], pL0);
+                  pL1 = fma(pL, cL[2u * Q + k], pL1);
+                  pL2 = fma(pL, cL[3u * Q + k], pL2);
+                }
+              }
+              p0_acc *= efL;
+            } else {
+              device const float* t0 = tables + row0[r];
+              if (UseCB) {
+                if (ncL == 1u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pL = pk * t0[k], ck0 = cL[k];
+                    S[r][k] = pL * ck0;
+                    p0_acc = fma(pk * t0[2u * Q + k], ck0, p0_acc);
+                    pL0 = fma(pL, cL[Q + k], pL0);
+                  }
+                } else if (ncL == 2u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pL = pk * t0[k], ck0 = cL[k];
+                    S[r][k] = pL * ck0;
+                    p0_acc = fma(pk * t0[2u * Q + k], ck0, p0_acc);
+                    pL0 = fma(pL, cL[Q + k], pL0);
+                    pL1 = fma(pL, cL[2u * Q + k], pL1);
+                  }
+                } else {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pL = pk * t0[k], ck0 = cL[k];
+                    S[r][k] = pL * ck0;
+                    p0_acc = fma(pk * t0[2u * Q + k], ck0, p0_acc);
+                    pL0 = fma(pL, cL[Q + k], pL0);
+                    pL1 = fma(pL, cL[2u * Q + k], pL1);
+                    pL2 = fma(pL, cL[3u * Q + k], pL2);
+                  }
+                }
+              } else {
+                #pragma unroll
+                for (uint k = 0; k < Q; ++k) {
+                  const float pk = P[r][k], pL = pk * t0[k], ck0 = cL[k];
+                  S[r][k] = pL * ck0;
+                  p0_acc = fma(pk * t0[2u * Q + k], ck0, p0_acc);
+                  pL0 = fma(pL, cL[Q + k], pL0);
+                  pL1 = fma(pL, cL[2u * Q + k], pL1);
+                  pL2 = fma(pL, cL[3u * Q + k], pL2);
+                }
+              }
+            }
+            const uint c_off = r * p.num_cells;
+            if (cL0 == kFastFoldC0) p0_acc += pL0;
+            else if (cL0 != kFastNoCell) {
+              atomic_fetch_add_explicit(&out[(cL0 + c_off) * p.width], pL0, memory_order_relaxed);
+            }
+            if (cL1 == kFastFoldSh) {
+              sh_phi[r] = pL1;
+            } else {
+              sh_phi[r] = 0.0f;
+              if (cL1 != kFastNoCell) {
+                atomic_fetch_add_explicit(&out[(cL1 + c_off) * p.width], pL1,
+                                          memory_order_relaxed);
+              }
+            }
+            if (cL2 != kFastNoCell) {
+              atomic_fetch_add_explicit(&out[(cL2 + c_off) * p.width], pL2, memory_order_relaxed);
+            }
+            phi0[r] = p0_acc;
+          }
+        }
+
+        // RIGHT HALF
+        {
+          const uint cR_pack = p1.z;
+          const uint sR0 = FastUnpackStride(cR_pack & 7u, row_lenR);
+          const uint sR1 = FastUnpackStride((cR_pack >> 3) & 7u, row_lenR);
+          const uint sR2 = FastUnpackStride((cR_pack >> 6) & 7u, row_lenR);
+          const uint4 p3 = next[3], p4 = next[4];
+          uint rowR[R];
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) rowR[r] = p0.w;
+          uint b[R];
+          if (sR0 != 0u) {
+            FastLoadBins<R>(x2, (p3.w >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+            #pragma unroll
+            for (uint r = 0; r < R; ++r) rowR[r] += FastSplitState16Scaled(b[r], p3.z, p3.w, sR0);
+          }
+          if (sR1 != 0u) {
+            FastLoadBins<R>(x2, (p4.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+            #pragma unroll
+            for (uint r = 0; r < R; ++r) rowR[r] += FastSplitState16Scaled(b[r], p4.x, p4.y, sR1);
+          }
+          if (sR2 != 0u) {
+            FastLoadBins<R>(x2, (p4.w >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+            #pragma unroll
+            for (uint r = 0; r < R; ++r) rowR[r] += FastSplitState16Scaled(b[r], p4.z, p4.w, sR2);
+          }
+          const uint c0 = hdr.z & 0xFFFFu;
+          const uint cR0 = p1.x & 0xFFFFu, cR1 = p1.x >> 16, cR2 = p1.y & 0xFFFFu;
+          const float z1 = as_type<float>(p0.y);
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) {
+            device const float* cR = tables + rowR[r];
+            float p0_acc = phi0[r], pR0 = 0.0f, pR1 = 0.0f, pR2 = 0.0f;
+            if (is_open0) {
+              const float efR = (row0[r] == 1u) ? (1.0f - z1) : (-z1);
+              const bool hitR = (row0[r] == 1u);
+              float p0_r = 0.0f;
+              if (UseCB) {
+                if (ncR == 1u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pks = pk * qc.s[k];
+                    const float pR = hitR ? fma(pks, z1, pk * qc.t[k]) : (pks * z1), ck0 = cR[k];
+                    S[r][k] = fma(pR, ck0, S[r][k]);
+                    p0_r = fma(pks, ck0, p0_r);
+                    pR0 = fma(pR, cR[Q + k], pR0);
+                  }
+                } else if (ncR == 2u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pks = pk * qc.s[k];
+                    const float pR = hitR ? fma(pks, z1, pk * qc.t[k]) : (pks * z1), ck0 = cR[k];
+                    S[r][k] = fma(pR, ck0, S[r][k]);
+                    p0_r = fma(pks, ck0, p0_r);
+                    pR0 = fma(pR, cR[Q + k], pR0);
+                    pR1 = fma(pR, cR[2u * Q + k], pR1);
+                  }
+                } else {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pks = pk * qc.s[k];
+                    const float pR = hitR ? fma(pks, z1, pk * qc.t[k]) : (pks * z1), ck0 = cR[k];
+                    S[r][k] = fma(pR, ck0, S[r][k]);
+                    p0_r = fma(pks, ck0, p0_r);
+                    pR0 = fma(pR, cR[Q + k], pR0);
+                    pR1 = fma(pR, cR[2u * Q + k], pR1);
+                    pR2 = fma(pR, cR[3u * Q + k], pR2);
+                  }
+                }
+              } else {
+                #pragma unroll
+                for (uint k = 0; k < Q; ++k) {
+                  const float pk = P[r][k], pks = pk * qc.s[k];
+                  const float pR = hitR ? fma(pks, z1, pk * qc.t[k]) : (pks * z1), ck0 = cR[k];
+                  S[r][k] = fma(pR, ck0, S[r][k]);
+                  p0_r = fma(pks, ck0, p0_r);
+                  pR0 = fma(pR, cR[Q + k], pR0);
+                  pR1 = fma(pR, cR[2u * Q + k], pR1);
+                  pR2 = fma(pR, cR[3u * Q + k], pR2);
+                }
+              }
+              p0_acc = fma(efR, p0_r, p0_acc);
+            } else {
+              device const float* t0 = tables + row0[r];
+              if (UseCB) {
+                if (ncR == 1u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pR = pk * t0[Q + k], ck0 = cR[k];
+                    S[r][k] = fma(pR, ck0, S[r][k]);
+                    p0_acc = fma(pk * t0[3u * Q + k], ck0, p0_acc);
+                    pR0 = fma(pR, cR[Q + k], pR0);
+                  }
+                } else if (ncR == 2u) {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pR = pk * t0[Q + k], ck0 = cR[k];
+                    S[r][k] = fma(pR, ck0, S[r][k]);
+                    p0_acc = fma(pk * t0[3u * Q + k], ck0, p0_acc);
+                    pR0 = fma(pR, cR[Q + k], pR0);
+                    pR1 = fma(pR, cR[2u * Q + k], pR1);
+                  }
+                } else {
+                  #pragma unroll
+                  for (uint k = 0; k < Q; ++k) {
+                    const float pk = P[r][k], pR = pk * t0[Q + k], ck0 = cR[k];
+                    S[r][k] = fma(pR, ck0, S[r][k]);
+                    p0_acc = fma(pk * t0[3u * Q + k], ck0, p0_acc);
+                    pR0 = fma(pR, cR[Q + k], pR0);
+                    pR1 = fma(pR, cR[2u * Q + k], pR1);
+                    pR2 = fma(pR, cR[3u * Q + k], pR2);
+                  }
+                }
+              } else {
+                #pragma unroll
+                for (uint k = 0; k < Q; ++k) {
+                  const float pk = P[r][k], pR = pk * t0[Q + k], ck0 = cR[k];
+                  S[r][k] = fma(pR, ck0, S[r][k]);
+                  p0_acc = fma(pk * t0[3u * Q + k], ck0, p0_acc);
+                  pR0 = fma(pR, cR[Q + k], pR0);
+                  pR1 = fma(pR, cR[2u * Q + k], pR1);
+                  pR2 = fma(pR, cR[3u * Q + k], pR2);
+                }
+              }
+            }
+            const uint c_off = r * p.num_cells;
+            if (cR0 == kFastFoldC0) p0_acc += pR0;
+            else if (cR0 != kFastNoCell) {
+              atomic_fetch_add_explicit(&out[(cR0 + c_off) * p.width], pR0, memory_order_relaxed);
+            }
+            atomic_fetch_add_explicit(&out[(c0 + c_off) * p.width], p0_acc, memory_order_relaxed);
+            if (cR1 != kFastNoCell) {
+              atomic_fetch_add_explicit(&out[(cR1 + c_off) * p.width], pR1 + sh_phi[r],
+                                        memory_order_relaxed);
+            }
+            if (cR2 != kFastNoCell) {
+              atomic_fetch_add_explicit(&out[(cR2 + c_off) * p.width], pR2, memory_order_relaxed);
+            }
+          }
+        }
+        next += 5;
+        continue;
+      }
+    }
+
+    const uint nc = UseCB ? ((flags >> kFastB3NcShift) & 3u) : 3u;
+    const uint row_len = UseCB ? ((nc + 1u) * Q) : (4u * Q);
+    const uint c_pack = hdr.w >> 16;
+    const uint st0 = FastUnpackStride(c_pack & 7u, row_len);
+    const uint st1 = FastUnpackStride((c_pack >> 3) & 7u, row_len);
+    const uint st2 = FastUnpackStride((c_pack >> 6) & 7u, row_len);
+    const uint4 blk0 = next[0], blk1 = next[1];
+    next += 2;
+    uint row[R];
+    #pragma unroll
+    for (uint r = 0; r < R; ++r) row[r] = hdr.y;
+    {
+      uint b[R];
+      FastLoadBins<R>(x2, (blk0.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+      #pragma unroll
+      for (uint r = 0; r < R; ++r) row[r] += FastSplitState16Scaled(b[r], blk0.x, blk0.y, st0);
+      if (st1 != 0u) {
+        FastLoadBins<R>(x2, (blk0.w >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) row[r] += FastSplitState16Scaled(b[r], blk0.z, blk0.w, st1);
+      }
+      if (st2 != 0u) {
+        FastLoadBins<R>(x2, (blk1.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) row[r] += FastSplitState16Scaled(b[r], blk1.x, blk1.y, st2);
+      }
+    }
+    const uint cell0 = hdr.z & 0xFFFFu, cell1 = hdr.z >> 16, cell2 = hdr.w & 0xFFFFu;
+    #pragma unroll
+    for (uint r = 0; r < R; ++r) {
+      device const float* c = tables + row[r];
+      float p0 = 0.0f, p1 = 0.0f, p2 = 0.0f;
+      if (UseCB) {
+        if (nc == 1u) {
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float pk = P[r][k];
+            S[r][k] = pk * c[k];
+            p0 = fma(pk, c[Q + k], p0);
+          }
+        } else if (nc == 2u) {
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float pk = P[r][k];
+            S[r][k] = pk * c[k];
+            p0 = fma(pk, c[Q + k], p0);
+            p1 = fma(pk, c[2u * Q + k], p1);
+          }
+        } else {
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float pk = P[r][k];
+            S[r][k] = pk * c[k];
+            p0 = fma(pk, c[Q + k], p0);
+            p1 = fma(pk, c[2u * Q + k], p1);
+            p2 = fma(pk, c[3u * Q + k], p2);
+          }
+        }
+      } else {
+        #pragma unroll
+        for (uint k = 0; k < Q; ++k) {
+          const float pk = P[r][k];
+          S[r][k] = pk * c[k];
+          p0 = fma(pk, c[Q + k], p0);
+          p1 = fma(pk, c[2u * Q + k], p1);
+          p2 = fma(pk, c[3u * Q + k], p2);
+        }
+      }
+      const uint c_off = r * p.num_cells;
+      atomic_fetch_add_explicit(&out[(cell0 + c_off) * p.width], p0, memory_order_relaxed);
+      if (cell1 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(cell1 + c_off) * p.width], p1, memory_order_relaxed);
+      }
+      if (cell2 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(cell2 + c_off) * p.width], p2, memory_order_relaxed);
+      }
+    }
+  }
+}
+
+#define FAST_DGEN(QVAL, RVAL)                                                                     \
+  if (kFastUsePair) {                                                                             \
+    if (kFastUseCB) FastGenImpl<QVAL, RVAL, true, true>(keys2, stream, tables, pieces, sums, p, qc, group, lane); \
+    else            FastGenImpl<QVAL, RVAL, true, false>(keys2, stream, tables, pieces, sums, p, qc, group, lane); \
+  } else {                                                                                        \
+    if (kFastUseCB) FastGenImpl<QVAL, RVAL, false, true>(keys2, stream, tables, pieces, sums, p, qc, group, lane); \
+    else            FastGenImpl<QVAL, RVAL, false, false>(keys2, stream, tables, pieces, sums, p, qc, group, lane); \
+  }
+
+[[max_total_threads_per_threadgroup(128)]]
+kernel void quad_trees_oh3(
+    device const ushort2* keys2   [[buffer(0)]],
+    device const uint4* stream    [[buffer(1)]],
+    device const float* tables    [[buffer(2)]],
+    device const uint* pieces     [[buffer(3)]],
+    device atomic_float* sums     [[buffer(4)]],
+    constant FastTreeParams& p    [[buffer(5)]],
+    constant FastTreeQConst& qc   [[buffer(6)]],
+    uint tgid [[threadgroup_position_in_grid]],
+    uint sg   [[simdgroup_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sgs  [[simdgroups_per_threadgroup]]) {
+  const uint group = tgid * sgs + sg;
+  if (kFastR == 4u) {
+    if (kFastQ == 1u)      FastOpenH3Impl<1, 4>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 2u) FastOpenH3Impl<2, 4>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 3u) FastOpenH3Impl<3, 4>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else                   FastOpenH3Impl<4, 4>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+  } else if (kFastR == 2u) {
+    if (kFastQ == 1u)      FastOpenH3Impl<1, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 2u) FastOpenH3Impl<2, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 3u) FastOpenH3Impl<3, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 4u) FastOpenH3Impl<4, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 5u) FastOpenH3Impl<5, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else                   FastOpenH3Impl<6, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+  } else {
+    if (kFastQ == 1u)       FastOpenH3Impl<1, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 2u)  FastOpenH3Impl<2, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 3u)  FastOpenH3Impl<3, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 4u)  FastOpenH3Impl<4, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 5u)  FastOpenH3Impl<5, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 6u)  FastOpenH3Impl<6, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 7u)  FastOpenH3Impl<7, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 8u)  FastOpenH3Impl<8, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 9u)  FastOpenH3Impl<9, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 10u) FastOpenH3Impl<10, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 11u) FastOpenH3Impl<11, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 12u) FastOpenH3Impl<12, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else                    FastOpenH3Impl<16, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+  }
+}
+
+[[max_total_threads_per_threadgroup(128)]]
+kernel void quad_trees_gen(
+    device const ushort2* keys2   [[buffer(0)]],
+    device const uint4* stream    [[buffer(1)]],
+    device const float* tables    [[buffer(2)]],
+    device const uint* pieces     [[buffer(3)]],
+    device atomic_float* sums     [[buffer(4)]],
+    constant FastTreeParams& p    [[buffer(5)]],
+    constant FastTreeQConst& qc   [[buffer(6)]],
+    uint tgid [[threadgroup_position_in_grid]],
+    uint sg   [[simdgroup_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sgs  [[simdgroups_per_threadgroup]]) {
+  const uint group = tgid * sgs + sg;
+  if (kFastR == 4u) {
+    if (kFastQ == 1u) { FAST_DGEN(1, 4); }
+    else              { FAST_DGEN(2, 4); }
+  } else if (kFastR == 2u) {
+    if (kFastQ == 1u)      { FAST_DGEN(1, 2); }
+    else if (kFastQ == 2u) { FAST_DGEN(2, 2); }
+    else if (kFastQ == 3u) { FAST_DGEN(3, 2); }
+    else if (kFastQ == 4u) { FAST_DGEN(4, 2); }
+    else if (kFastQ == 5u) { FAST_DGEN(5, 2); }
+    else                   { FAST_DGEN(6, 2); }
+  } else {
+    if (kFastQ == 1u)       { FAST_DGEN(1, 1); }
+    else if (kFastQ == 2u)  { FAST_DGEN(2, 1); }
+    else if (kFastQ == 3u)  { FAST_DGEN(3, 1); }
+    else if (kFastQ == 4u)  { FAST_DGEN(4, 1); }
+    else if (kFastQ == 5u)  { FAST_DGEN(5, 1); }
+    else if (kFastQ == 6u)  { FAST_DGEN(6, 1); }
+    else if (kFastQ == 7u)  { FAST_DGEN(7, 1); }
+    else if (kFastQ == 8u)  { FAST_DGEN(8, 1); }
+    else if (kFastQ == 9u)  { FAST_DGEN(9, 1); }
+    else if (kFastQ == 10u) { FAST_DGEN(10, 1); }
+    else if (kFastQ == 11u) { FAST_DGEN(11, 1); }
+    else if (kFastQ == 12u) { FAST_DGEN(12, 1); }
+    else                    { FAST_DGEN(16, 1); }
+  }
+}
+#undef FAST_DGEN
+
+// Lean zero-duplication hybrid: OpenH3 / compact OpenH2 on all-open subtrees, tiny B3 on
+// closed leaf blocks (no H3-PAIR -> zero register bloat).
+template <uint Q, uint R>
+inline void FastHybridOH3B3Impl(
+    device const ushort2* keys2, device const uint4* stream, device const float* tables,
+    device const uint* pieces, device atomic_float* sums, constant FastTreeParams& p,
+    constant FastTreeQConst& qc, uint group, uint lane) {
+  const uint block = group % p.num_blocks;
+  const uint piece_idx = group / p.num_blocks;
+  if (piece_idx >= p.num_pieces) return;
+  if (block * kSimdWidth * R + lane >= p.num_rows) return;
+
+  const ulong pb = (R == 1) ? ulong(block >> 1) : ((R == 2) ? ulong(block) : ulong(block) * 2ul);
+  const uint odd = (R == 1) ? (block & 1u) : 0u;
+  device const ushort2* x2 = keys2 + (pb * p.num_features) * p.width + lane;
+  device atomic_float* out = sums + ulong(block) * R * p.num_cells * p.width + lane;
+  device const uint4* next = stream + pieces[p.first_piece + piece_idx];
+
+  float stack[kMaxStack + 1][R][Q];
+  float P[R][Q], S[R][Q] = {};
+  ulong states[R] = {};
+  uint depth = 0;
+
+  for (;;) {
+    const uint4 hdr = *(next++);
+    const uint flags = hdr.x;
+    uint nfin = flags & 0xFFu;
+    while (nfin != 0u) {
+      const uint4 f2 = *(next++);
+      const uint cnt = (nfin >= 2u) ? 2u : 1u;
+      for (uint fi = 0; fi < cnt; ++fi) {
+        const uint tbl = fi == 0u ? f2.x : f2.z;
+        const uint cw  = fi == 0u ? f2.y : f2.w;
+        const uint cell = cw & 0xFFFFu;
+        if (cw & 0x80000000u) {
+          const uint swap = (cw >> 30) & 1u;
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) {
+            const uint st = uint(states[r] & 3u);
+            states[r] >>= 2;
+            device const float* c = tables + tbl + st * Q;
+            const bool hit_S = (st != swap);
+            float phi = 0.0f;
+            #pragma unroll
+            for (uint k = 0; k < Q; ++k) {
+              const float first = stack[depth][r][k], srk = S[r][k];
+              phi = hit_S ? fma(srk, c[k], phi - first) : fma(first, c[k], phi - srk);
+              S[r][k] = srk + first;
+            }
+            atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                      memory_order_relaxed);
+          }
+        } else {
+          #pragma unroll
+          for (uint r = 0; r < R; ++r) {
+            device const float* c = tables + tbl + uint(states[r] & 3u) * (2u * Q);
+            states[r] >>= 2;
+            float phi = 0.0f;
+            #pragma unroll
+            for (uint k = 0; k < Q; ++k) {
+              const float first = stack[depth][r][k];
+              phi = fma(S[r][k], c[k], fma(first, c[Q + k], phi));
+              S[r][k] += first;
+            }
+            atomic_fetch_add_explicit(&out[(cell + r * p.num_cells) * p.width], phi,
+                                      memory_order_relaxed);
+          }
+        }
+        --depth;
+      }
+      nfin -= cnt;
+    }
+    if (flags & kEndOfPiece) return;
+
+    const bool fresh = (flags & kFreshTree) != 0u;
+    #pragma unroll
+    for (uint r = 0; r < R; ++r) {
+      #pragma unroll
+      for (uint k = 0; k < Q; ++k) {
+        const float second = stack[depth][r][k];
+        stack[depth][r][k] = S[r][k];
+        P[r][k] = fresh ? qc.weights[k] : second;
+      }
+    }
+
+    for (uint n = (flags >> 8) & 0xFFu; n != 0u; --n) {
+      const uint4 ent = *(next++);
+      ++depth;
+      if (ent.w != 0u) {
+        uint gm[R] = {};
+        FastLoadOpenMaskBit<R>(x2, ent.x, p.width, p.num_features, odd, 0u, gm);
+        const float z0 = as_type<float>(ent.y), z1 = as_type<float>(ent.z);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          states[r] = (states[r] << 2) | gm[r];
+          const float t0 = (gm[r] == 0u) ? 1.0f : 0.0f;
+          const float t1 = (gm[r] == 1u) ? 1.0f : 0.0f;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float pk = P[r][k], sk = qc.s[k], tk = qc.t[k];
+            stack[depth][r][k] = pk * fma(sk, z1, t1 * tk);
+            P[r][k] = pk * fma(sk, z0, t0 * tk);
+          }
+        }
+      } else {
+        uint b[R];
+        FastLoadBins<R>(x2, (ent.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) {
+          const uint st = FastSplitState16Raw(b[r], ent.x, ent.y);
+          states[r] = (states[r] << 2) | st;
+          device const float* factor = tables + ent.z + st * (2u * Q);
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            stack[depth][r][k] = P[r][k] * factor[Q + k];
+            P[r][k] *= factor[k];
+          }
+        }
+      }
+    }
+
+    if (flags & kFastIsB3Blk) {
+      const uint row_len = 4u * Q;
+      const uint c_pack = hdr.w >> 16;
+      const uint st0 = FastUnpackStride(c_pack & 7u, row_len);
+      const uint st1 = FastUnpackStride((c_pack >> 3) & 7u, row_len);
+      const uint st2 = FastUnpackStride((c_pack >> 6) & 7u, row_len);
+      const uint4 blk0 = next[0], blk1 = next[1];
+      next += 2;
+      uint row[R];
+      #pragma unroll
+      for (uint r = 0; r < R; ++r) row[r] = hdr.y;
+      uint b[R];
+      FastLoadBins<R>(x2, (blk0.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+      #pragma unroll
+      for (uint r = 0; r < R; ++r) row[r] += FastSplitState16Scaled(b[r], blk0.x, blk0.y, st0);
+      if (st1 != 0u) {
+        FastLoadBins<R>(x2, (blk0.w >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) row[r] += FastSplitState16Scaled(b[r], blk0.z, blk0.w, st1);
+      }
+      if (st2 != 0u) {
+        FastLoadBins<R>(x2, (blk1.y >> 16) & 0x3FFFu, p.width, p.num_features, odd, b);
+        #pragma unroll
+        for (uint r = 0; r < R; ++r) row[r] += FastSplitState16Scaled(b[r], blk1.x, blk1.y, st2);
+      }
+      const uint cell0 = hdr.z & 0xFFFFu, cell1 = hdr.z >> 16, cell2 = hdr.w & 0xFFFFu;
+      #pragma unroll
+      for (uint r = 0; r < R; ++r) {
+        device const float* c = tables + row[r];
+        float p0 = 0.0f, p1 = 0.0f, p2 = 0.0f;
+        #pragma unroll
+        for (uint k = 0; k < Q; ++k) {
+          const float pk = P[r][k];
+          S[r][k] = pk * c[k];
+          p0 = fma(pk, c[Q + k], p0);
+          p1 = fma(pk, c[2u * Q + k], p1);
+          p2 = fma(pk, c[3u * Q + k], p2);
+        }
+        const uint c_off = r * p.num_cells;
+        atomic_fetch_add_explicit(&out[(cell0 + c_off) * p.width], p0, memory_order_relaxed);
+        if (cell1 != kFastNoCell) {
+          atomic_fetch_add_explicit(&out[(cell1 + c_off) * p.width], p1, memory_order_relaxed);
+        }
+        if (cell2 != kFastNoCell) {
+          atomic_fetch_add_explicit(&out[(cell2 + c_off) * p.width], p2, memory_order_relaxed);
+        }
+      }
+      continue;
+    }
+
+    if (flags & kFastIsOpenH2Blk) {
+      const uint4 p0 = next[0];
+      const uint c0 = hdr.y & 0xFFFFu, c1 = hdr.y >> 16, c2 = hdr.z & 0xFFFFu;
+      device const uint4* blk = next;
+      next += 4;
+      uint mask[R] = {};
+      FastLoadOpenMaskBit<R>(x2, p0.x, p.width, p.num_features, odd, 0u, mask);
+      if (c1 != kFastNoCell) FastLoadOpenMaskBit<R>(x2, p0.y, p.width, p.num_features, odd, 1u, mask);
+      if (c2 != kFastNoCell) FastLoadOpenMaskBit<R>(x2, p0.z, p.width, p.num_features, odd, 2u, mask);
+      const float4 p2 = as_type<float4>(blk[1]);
+      const float4 p3 = as_type<float4>(blk[2]);
+      const float2 p4xy = as_type<float2>(blk[3].xy);
+      const float A1 = fma(p2.z, p3.z, p2.w * p3.w);
+      const float A2 = fma(p3.x, p4xy.x, p3.y * p4xy.y);
+      const float a0 = fma(p2.x, A1, p2.y * A2);
+      #pragma unroll
+      for (uint r = 0; r < R; ++r) {
+        float M0 = 0.0f, M1 = 0.0f;
+        #pragma unroll
+        for (uint k = 0; k < Q; ++k) {
+          const float pk = P[r][k], sk = qc.s[k], tk = qc.t[k];
+          M0 = fma(sk * sk, pk, M0);
+          M1 = fma(sk * tk, pk, M1);
+        }
+        const uint m = mask[r], c_off = r * p.num_cells;
+        const float eh1 = (m & 2u) ? p3.w : p3.z;
+        const float eh2 = (m & 4u) ? p4xy.y : p4xy.x;
+        if (c1 != kFastNoCell) {
+          atomic_fetch_add_explicit(&out[(c1 + c_off) * p.width],
+                                    (eh1 - A1) * (p2.x * M0 + ((m & 1u) ? 0.0f : M1)),
+                                    memory_order_relaxed);
+        }
+        if (c2 != kFastNoCell) {
+          atomic_fetch_add_explicit(&out[(c2 + c_off) * p.width],
+                                    (eh2 - A2) * (p2.y * M0 + ((m & 1u) ? M1 : 0.0f)),
+                                    memory_order_relaxed);
+        }
+        const float eB0 = fma(p2.x, eh1, p2.y * eh2);
+        const float Ah = (m & 1u) ? A2 : A1;
+        const float a2 = (m & 1u) ? eh2 : eh1;
+        atomic_fetch_add_explicit(&out[(c0 + c_off) * p.width],
+                                  fma(Ah - a0, M0, (a2 - eB0) * M1), memory_order_relaxed);
+        if ((flags & kFastRootBlock) == 0u) {
+          const float a1 = eB0 + Ah;
+          #pragma unroll
+          for (uint k = 0; k < Q; ++k) {
+            const float sk = qc.s[k], tk = qc.t[k];
+            S[r][k] = P[r][k] * fma(sk * sk, a0, fma(sk * tk, a1, tk * tk * a2));
+          }
+        }
+      }
+      continue;
+    }
+
+    const uint4 p0 = next[0], p1 = next[1];
+    const uint c0 = hdr.y & 0xFFFFu, c1 = hdr.y >> 16;
+    const uint c2 = hdr.z & 0xFFFFu, c3 = hdr.z >> 16;
+    const uint c4 = hdr.w & 0xFFFFu, c5 = hdr.w >> 16, c6 = p0.w;
+    uint mask[R] = {};
+    FastLoadOpenMaskBit<R>(x2, p0.x, p.width, p.num_features, odd, 0u, mask);
+    FastLoadOpenMaskBit<R>(x2, p0.y, p.width, p.num_features, odd, 1u, mask);
+    FastLoadOpenMaskBit<R>(x2, p0.z, p.width, p.num_features, odd, 2u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.x, p.width, p.num_features, odd, 3u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.y, p.width, p.num_features, odd, 4u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.z, p.width, p.num_features, odd, 5u, mask);
+    FastLoadOpenMaskBit<R>(x2, p1.w, p.width, p.num_features, odd, 6u, mask);
+    device const uint4* blk = next;
+    next += 7;
+
+    const float4 p2 = as_type<float4>(blk[2]);
+    const float4 p3 = as_type<float4>(blk[3]);
+    const float4 p4 = as_type<float4>(blk[4]);
+    const float4 p5 = as_type<float4>(blk[5]);
+    const float2 p6 = as_type<float2>(blk[6].xy);
+    const float A1 = fma(p2.z, p3.z, p2.w * p3.w);
+    const float A2 = fma(p3.x, p4.x, p3.y * p4.y);
+    const float a0 = fma(p2.x, A1, p2.y * A2);
+
+    #pragma unroll
+    for (uint r = 0; r < R; ++r) {
+      float M0 = 0.0f, M1 = 0.0f, M2 = 0.0f;
+      #pragma unroll
+      for (uint k = 0; k < Q; ++k) {
+        const float4 b3 = qc.b3[k];
+        const float pk = P[r][k];
+        M0 = fma(b3.x, pk, M0);
+        M1 = fma(b3.y, pk, M1);
+        M2 = fma(b3.z, pk, M2);
+      }
+      const uint m = mask[r], c_off = r * p.num_cells;
+      const float M1_0 = p2.x * M0 + ((m & 1u) ? 0.0f : M1);
+      const float M1_1 = p2.x * M1 + ((m & 1u) ? 0.0f : M2);
+      const float h3 = (m & 8u) ? p4.w : p4.z;
+      const float h4 = (m & 16u) ? p5.y : p5.x;
+      if (c3 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c3 + c_off) * p.width],
+                                  (h3 - p3.z) * (p2.z * M1_0 + ((m & 2u) ? 0.0f : M1_1)),
+                                  memory_order_relaxed);
+      }
+      if (c4 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c4 + c_off) * p.width],
+                                  (h4 - p3.w) * (p2.w * M1_0 + ((m & 2u) ? M1_1 : 0.0f)),
+                                  memory_order_relaxed);
+      }
+      const float zh1 = fma(p2.z, h3, p2.w * h4);
+      const float eh1 = (m & 2u) ? p3.w : p3.z;
+      const float C1 = (m & 2u) ? h4 : h3;
+      const float B1 = zh1 + eh1;
+      if (c1 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c1 + c_off) * p.width],
+                                  fma(eh1 - A1, M1_0, (C1 - zh1) * M1_1), memory_order_relaxed);
+      }
+      const float M2_0 = p2.y * M0 + ((m & 1u) ? M1 : 0.0f);
+      const float M2_1 = p2.y * M1 + ((m & 1u) ? M2 : 0.0f);
+      const float h5 = (m & 32u) ? p5.w : p5.z;
+      const float h6 = (m & 64u) ? p6.y : p6.x;
+      if (c5 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c5 + c_off) * p.width],
+                                  (h5 - p4.x) * (p3.x * M2_0 + ((m & 4u) ? 0.0f : M2_1)),
+                                  memory_order_relaxed);
+      }
+      if (c6 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c6 + c_off) * p.width],
+                                  (h6 - p4.y) * (p3.y * M2_0 + ((m & 4u) ? M2_1 : 0.0f)),
+                                  memory_order_relaxed);
+      }
+      const float zh2 = fma(p3.x, h5, p3.y * h6);
+      const float eh2 = (m & 4u) ? p4.y : p4.x;
+      const float C2 = (m & 4u) ? h6 : h5;
+      const float B2 = zh2 + eh2;
+      if (c2 != kFastNoCell) {
+        atomic_fetch_add_explicit(&out[(c2 + c_off) * p.width],
+                                  fma(eh2 - A2, M2_0, (C2 - zh2) * M2_1), memory_order_relaxed);
+      }
+      const float eB0 = fma(p2.x, B1, p2.y * B2);
+      const float eC0 = fma(p2.x, C1, p2.y * C2);
+      const float Ah = (m & 1u) ? A2 : A1;
+      const float Bh = (m & 1u) ? B2 : B1;
+      const float a3 = (m & 1u) ? C2 : C1;
+      atomic_fetch_add_explicit(&out[(c0 + c_off) * p.width],
+                                fma(Ah - a0, M0, fma(Bh - eB0, M1, (a3 - eC0) * M2)),
+                                memory_order_relaxed);
+      if ((flags & kFastRootBlock) == 0u) {
+        const float a1 = eB0 + Ah, a2 = eC0 + Bh;
+        #pragma unroll
+        for (uint k = 0; k < Q; ++k) {
+          const float4 b3 = qc.b3[k];
+          S[r][k] = P[r][k] * fma(b3.x, a0, fma(b3.y, a1, fma(b3.z, a2, b3.w * a3)));
+        }
+      }
+    }
+  }
+}
+
+[[max_total_threads_per_threadgroup(128)]]
+kernel void quad_trees_hyb(
+    device const ushort2* keys2   [[buffer(0)]],
+    device const uint4* stream    [[buffer(1)]],
+    device const float* tables    [[buffer(2)]],
+    device const uint* pieces     [[buffer(3)]],
+    device atomic_float* sums     [[buffer(4)]],
+    constant FastTreeParams& p    [[buffer(5)]],
+    constant FastTreeQConst& qc   [[buffer(6)]],
+    uint tgid [[threadgroup_position_in_grid]],
+    uint sg   [[simdgroup_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sgs  [[simdgroups_per_threadgroup]]) {
+  const uint group = tgid * sgs + sg;
+  if (kFastR == 4u) {
+    if (kFastQ == 1u)      FastHybridOH3B3Impl<1, 4>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else                   FastHybridOH3B3Impl<2, 4>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+  } else if (kFastR == 2u) {
+    if (kFastQ == 1u)      FastHybridOH3B3Impl<1, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 2u) FastHybridOH3B3Impl<2, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 3u) FastHybridOH3B3Impl<3, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 4u) FastHybridOH3B3Impl<4, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 5u) FastHybridOH3B3Impl<5, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else                   FastHybridOH3B3Impl<6, 2>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+  } else {
+    if (kFastQ == 1u)       FastHybridOH3B3Impl<1, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 2u)  FastHybridOH3B3Impl<2, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 3u)  FastHybridOH3B3Impl<3, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 4u)  FastHybridOH3B3Impl<4, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 5u)  FastHybridOH3B3Impl<5, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 6u)  FastHybridOH3B3Impl<6, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 7u)  FastHybridOH3B3Impl<7, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 8u)  FastHybridOH3B3Impl<8, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 9u)  FastHybridOH3B3Impl<9, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 10u) FastHybridOH3B3Impl<10, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 11u) FastHybridOH3B3Impl<11, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else if (kFastQ == 12u) FastHybridOH3B3Impl<12, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+    else                    FastHybridOH3B3Impl<16, 1>(keys2, stream, tables, pieces, sums, p, qc, group, lane);
+  }
+}

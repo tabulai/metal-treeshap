@@ -38,6 +38,7 @@ def measure(booster, explainer, x, rounds):
     samples, medians = result["samples_s"], result["median_s"]
     return {
         "dmatrix_s": dmatrix_s,
+        "tree_kernel": explainer.last_timings.get("tree_kernel"),
         "rounds": rounds,
         "samples_s": {"cpu": samples["baseline"], "metal": samples["candidate"]},
         "cpu_ms": medians["baseline"] * 1000,
@@ -100,6 +101,7 @@ def write_csv(report, path):
                 "max_abs_metal_sum_vs_margin",
                 "metal_compile_ms",
                 "dmatrix_ms",
+                "tree_kernel",
             ]
         )
         for name, work in report["workloads"].items():
@@ -126,6 +128,7 @@ def write_csv(report, path):
                         err["candidate_sum_vs_margin"],
                         work["metal_compile_s"] * 1000,
                         b["dmatrix_s"] * 1000,
+                        b.get("tree_kernel"),
                     ]
                 )
 

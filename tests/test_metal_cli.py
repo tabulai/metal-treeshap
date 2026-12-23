@@ -38,12 +38,15 @@ def check_atomic_stats_do_not_force_deterministic_plan(
             str(source_dir / "shaders" / "treeshap.metal"),
             "--accumulation",
             "atomic",
+            "--tree-kernel",
+            "compact",
         ],
         text=True,
         capture_output=True,
     )
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert "algorithm=quadrature quadrature_points=16" in result.stderr, result.stderr
+    assert "tree_kernel=compact" in result.stderr, result.stderr
     partials = re.search(r"deterministic_partials_per_row=(\d+)", result.stderr)
     assert partials and int(partials.group(1)) > 0, result.stderr
     assert "deterministic_active_cells=unavailable" in result.stderr, result.stderr
@@ -106,6 +109,9 @@ def main() -> None:
         # silently assume zeros and hide real bias errors.
         expect_failure([cli, paths, matrix, "1", output], "usage:")
         expect_failure(base + ["--algorithm", "other"], "algorithm must be")
+        expect_failure(base + ["--tree-kernel", "other"], "tree_kernel must be")
+        expect_failure(base + ["--tree-kernel", "auto", "--tree-kernel", "fused"],
+                       "specified more than once")
         expect_failure(base + ["--algorithm", "quadrature", "--algorithm", "treeshap"],
                        "specified more than once")
         expect_failure(base + ["--rows-per-simdgroup", "0"],

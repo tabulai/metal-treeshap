@@ -7,7 +7,7 @@ Compute path-dependent SHAP values on Apple Silicon with
 The original TreeSHAP kernel remains available. Both reuse a compiled model
 across batches.
 
-On an Apple M4 Max, fused Quadrature-TreeSHAP was **65.8× faster**
+On an Apple M4 Max, the default Metal implementation was **32.7× faster**
 than stock XGBoost 3.4.1 on 16 CPU threads at 8,192 rows per call.
 That's the geometric mean across [eight real-data models](#how-batch-size-affects-speedup).
 The CPU was faster on all four small models at one row per call.
@@ -35,17 +35,26 @@ The same choice is available in `metal_cli` and `phase2_benchmark` with
 ```python
 explainer = MetalTreeExplainer.from_xgboost("model.json")  # adaptive quadrature
 original = MetalTreeExplainer.from_xgboost("model.json", algorithm="treeshap")
-print(explainer.quadrature_points)  # largest rule used by any path
+print(explainer.quadrature_points)  # maximum order for direct path integration
 ```
 
-The default implementation chooses 1, 2, 4, 8, or 16 Gauss–Legendre points per path after
-merging repeated splits. This integrates the SHAP polynomial exactly in real
-arithmetic for every supported path (up to 31 distinct features). GPU operations
-use FP32. In the default atomic mode, a fused kernel walks whole trees, which
-shares work between paths. Both algorithms support all three accumulation modes.
-See [how it works](docs/how-it-works.md) for the degree bound and implementation.
-If you supply a custom shader or metallib built before quadrature support,
-rebuild it from the current source or select `treeshap`.
+For atomic quadrature, `tree_kernel="auto"` chooses between two GPU kernels
+using the model and batch size. The fused kernel handles many short batches.
+The compact kernel encodes split comparisons in 16 bits and can process up
+to four rows per lane. Both integrate the SHAP polynomial exactly in real
+arithmetic for up to 31 distinct features per path. The GPU uses FP32.
+
+```python
+explainer.shap_values(X)
+print(explainer.last_timings["tree_kernel"])  # fused, compact, pathwise or none
+```
+
+To select a kernel explicitly, pass `tree_kernel="fused"` or
+`tree_kernel="compact"` to either constructor, or use `--tree-kernel` in
+the native tools. Other accumulation modes integrate individual paths.
+See [how it works](docs/how-it-works.md#choosing-a-tree-program) for fallback
+behavior and the quadrature rules. Rebuild older custom shaders or metallibs
+from current source to use both kernels.
 
 ## Requirements
 
@@ -141,20 +150,26 @@ constructor accepts pre-extracted path elements for non-XGBoost sources.
 
 ## Performance
 
-We timed fused Quadrature-TreeSHAP against stock XGBoost 3.4.1
-(`predict(pred_contribs=True)`, 16 CPU threads) on an Apple M4 Max.
-Each comparison used the same model and input rows across implementations.
-Times include output allocation and exclude training, model compilation,
-DMatrix creation and warmup.
+On an Apple M4 Max, automatic dispatch beat the [previous fused version](docs/performance.md#adaptive-kernel-dispatch)
+in **66 of 70** paired cases. Across 14 models it was **1.05×** as fast at
+one row and **1.22×** at 8,192 rows. All 14 improved at 8,192 rows.
+The largest slowdown in this run was 1.1%.
+
+The CPU comparisons below used stock XGBoost 3.4.1
+(`predict(pred_contribs=True)`, 16 CPU threads). Each comparison used
+the same model and input rows across implementations. Times include output
+allocation and exclude training, model compilation, DMatrix creation and warmup.
 
 ### Auto MPG with 400 trees
 
-At 64,000 rows, fused Quadrature-TreeSHAP took **9.854 ms** per call.
-It was **24.1× faster** than the
+At 64,000 rows, Quadrature-TreeSHAP took **6.417 ms** per call.
+It was **33.8× faster** than the
 [original Metal implementation in v0.1.0](https://github.com/tabulai/metal-treeshap/blob/v0.1.0/shaders/treeshap.metal)
-(237.32 ms) and **696.2× faster** than XGBoost CPU (6.860 s).
+(217.08 ms) and **716.7× faster** than XGBoost CPU (4.599 s).
+Auto mode selected the fused kernel at 392 rows and the compact kernel at
+8,000 and 64,000 rows.
 
-![Auto MPG median time per batch at 392, 8,000 and 64,000 rows. Fused Metal was fastest at all three sizes, taking 0.244 ms, 1.043 ms and 9.854 ms respectively.](docs/auto-mpg.png)
+![Auto MPG median times for XGBoost CPU, original Metal and adaptive quadrature. Adaptive quadrature took 0.459 ms, 0.826 ms and 6.417 ms at 392, 8,000 and 64,000 rows.](docs/auto-mpg.png)
 
 We followed the [original Auto MPG notebook](https://github.com/tunguz/TabularBenchmarks/blob/52cfeae9d433ec0d1d0f4cfdbdf944761e405c3e/datasets/auto/scripts/auto_shap_cpu_vs_gpu.ipynb)
 and trained the shared model with XGBoost 3.1.2 on 314 rows. The smallest
@@ -171,19 +186,19 @@ are ratios of those medians within this run. See the
 
 We reused the saved models and held-out inputs from the previous CPU
 benchmark. On the four models with 100 boosting rounds and a maximum
-depth of 8, fused quadrature achieved a **322.60×** geometric mean speedup.
+depth of 8, automatic dispatch achieved a **106.09×** geometric mean speedup.
 
-| Dataset | CPU (16 threads) | Fused Metal | Speedup |
+| Dataset | CPU (16 threads) | Adaptive Metal | Speedup |
 |---|---:|---:|---:|
-| Adult | 410.48 ms | 1.21 ms | **336.38×** |
-| California Housing | 1,219.42 ms | 3.68 ms | **453.37×** |
-| Covertype | 3,070.29 ms | 9.32 ms | **358.96×** |
-| Fashion-MNIST | 3,935.36 ms | 20.63 ms | **197.84×** |
+| Adult | 335.09 ms | 3.91 ms | **85.17×** |
+| California Housing | 731.07 ms | 5.48 ms | **133.21×** |
+| Covertype | 1,877.90 ms | 20.40 ms | **92.13×** |
+| Fashion-MNIST | 2,518.62 ms | 22.44 ms | **121.20×** |
 
 Times are medians. We divided CPU time by Metal time within each pair
 and took the median of those ratios, so the reported speedups can differ
 from the ratios of the displayed times. [Call order affected latency](docs/performance.md#how-the-cpu-comparisons-were-measured),
-especially on California Housing.
+especially on Fashion-MNIST.
 
 ### How batch size affects speedup
 
@@ -192,19 +207,20 @@ the four datasets. Values below 1× favor CPU.
 
 | Models | 1 row | 32 rows | 256 rows | 1,024 rows | 8,192 rows |
 |---|---:|---:|---:|---:|---:|
-| 10 rounds, depth 3 | 0.54× | 1.04× | 2.53× | 5.69× | 13.41× |
-| 100 rounds, depth 8 | 6.65× | 20.91× | 117.87× | 217.24× | 322.60× |
-| **All eight** | **1.90×** | **4.65×** | **17.25×** | **35.15×** | **65.78×** |
+| 10 rounds, depth 3 | 0.29× | 0.61× | 1.64× | 3.64× | 10.09× |
+| 100 rounds, depth 8 | 2.98× | 10.52× | 36.17× | 60.68× | 106.09× |
+| **All eight** | **0.93×** | **2.54×** | **7.71×** | **14.87×** | **32.72×** |
 
-Metal was faster on all eight models from 256 rows onward in this run. Across
+Metal was faster on all eight models at 1,024 and 8,192 rows. Across
 the [70 paired cases](benchmarks/results/quadrature_cpu_m4max.csv),
 including six synthetic workloads, the largest absolute difference
-in a SHAP value was below 4.49e-5.
+in a SHAP value was below 4.39e-5.
 
-The [performance guide](docs/performance.md#optimized-quadrature-versus-xgboost-cpu)
-includes the measurement details and separate three-way comparisons of
-CPU and both Metal algorithms on [real data across 15 batch sizes](docs/performance.md#real-datasets-and-batch-sizes)
-and [six synthetic workloads](docs/performance.md#synthetic-workloads-versus-xgboost-341).
+A separate [three-way sweep across 15 batch sizes](docs/performance.md#real-datasets-and-batch-sizes)
+trained fresh models with XGBoost 3.4.1. At 8,192 rows, adaptive quadrature
+averaged **59.89×** the CPU throughput across those eight models. The models
+and call order differ from the saved-model comparison above. See also the
+[six synthetic workloads](docs/performance.md#synthetic-workloads-versus-xgboost-341).
 
 ## Examples
 

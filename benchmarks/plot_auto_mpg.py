@@ -33,7 +33,7 @@ def main():
     series = [
         ("cpu", f"XGBoost {data['xgboost']} CPU", "#2268ba", "o"),
         ("v0.1.0", "Original Metal v0.1.0", "#ae540e", "s"),
-        ("optimized", "Fused Quadrature-TreeSHAP", "#007b62", "D"),
+        ("optimized", "Quadrature-TreeSHAP", "#007b62", "D"),
     ]
     rows = sorted(map(int, data["workloads"]))
     samples = [data["workloads"][str(n)]["samples_s"] for n in rows]

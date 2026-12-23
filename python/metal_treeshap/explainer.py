@@ -35,6 +35,7 @@ def _require_native():
 _COMPLEX_INPUT_ERROR = (
     "complex input is not supported; take the real part explicitly if that is intended"
 )
+_F32_DTYPE = np.dtype(np.float32)
 
 
 def _is_complex_dtype(dtype: Any) -> bool:
@@ -249,11 +250,18 @@ class MetalTreeExplainer:
         algorithm: str = "quadrature",
         deterministic_scratch_mib: int = 256,
         atomic_tile_rows: int = 0,
+        tree_kernel: str = "auto",
     ) -> "MetalTreeExplainer":
         """Compile pre-extracted root-to-leaf paths once for repeated explanations.
 
-        The default ``algorithm="quadrature"`` uses adaptive Gauss–Legendre
-        quadrature. Set ``algorithm="treeshap"`` for the original path weights.
+        The default ``algorithm="quadrature"`` uses adaptive quadrature.
+        Set ``algorithm="treeshap"`` for the original path weights.
+
+        For atomic quadrature, ``tree_kernel="auto"`` selects a kernel. Set
+        ``"fused"`` or ``"compact"`` to prefer one implementation. Unsupported
+        models can fall back to pathwise evaluation. Other modes ignore the
+        preference. See ``last_timings["tree_kernel"]`` for the actual dispatch.
+
         Omit ``rows_per_simdgroup`` to select the row count from the model shape.
         It and ``threads_per_threadgroup`` have no effect on atomic quadrature of
         tree models, which uses its own layout.
@@ -279,6 +287,7 @@ class MetalTreeExplainer:
             model_storage,
             algorithm,
             accumulation,
+            tree_kernel,
         )
         native.configure(
             rows_per_simdgroup=None if rows_per_simdgroup is None else int(rows_per_simdgroup),
@@ -299,8 +308,8 @@ class MetalTreeExplainer:
 
         Loading a saved JSON model does not require XGBoost to be installed. Passing a
         live Booster requires XGBoost only because that object owns the model.
-        The keyword options match :meth:`from_paths`, including ``algorithm="quadrature"``
-        (default) or ``algorithm="treeshap"`` for the original implementation.
+        The keyword options match :meth:`from_paths`, including ``algorithm``
+        and the atomic quadrature preference ``tree_kernel``.
         """
         try:
             from ._extract_paths import extract_model
@@ -332,6 +341,24 @@ class MetalTreeExplainer:
 
     def explain(self, X: Any, *, keep_group_axis: bool = False) -> np.ndarray:
         """Return additive feature contributions for a 2-D dense input matrix."""
+        # Fast path for the common case: a native C-contiguous float32 ndarray (exact
+        # type check excludes MaskedArray, subclasses, DataFrames, and object arrays).
+        if (
+            type(X) is np.ndarray
+            and X.dtype == _F32_DTYPE
+            and X.flags.c_contiguous
+            and X.flags.aligned
+        ):
+            if X.ndim != 2:
+                raise ValueError("X must be a 2-D array")
+            if X.shape[1] != self.num_features:
+                raise ValueError(
+                    f"X has {X.shape[1]} features; model expects {self.num_features}"
+                )
+            output = self._native.explain(X, 0)
+            if self.num_groups == 1 and not keep_group_axis:
+                return output[:, 0, :]
+            return output
         # Check the original object first: an adapter may advertise a complex dtype
         # while returning an already-truncated real array from to_numpy().
         to_numpy = getattr(X, "to_numpy", None)
@@ -380,7 +407,7 @@ class MetalTreeExplainer:
                 f"X has {matrix.shape[1]} features; model expects {self.num_features}"
             )
         capacity = 0
-        if matrix.dtype == np.float32 and matrix.flags.c_contiguous:
+        if matrix.dtype == _F32_DTYPE and matrix.flags.c_contiguous and matrix.flags.aligned:
             converted = matrix
         else:
             # A conversion copy is needed anyway; make it page-padded so the native
@@ -415,7 +442,7 @@ class MetalTreeExplainer:
 
     @property
     def quadrature_points(self) -> int:
-        """Maximum quadrature order, or zero for classic TreeSHAP or bias-only models."""
+        """Model-wide pathwise order bound, or zero for classic or bias-only models."""
         return int(self._native.quadrature_points)
 
     @property
@@ -426,17 +453,15 @@ class MetalTreeExplainer:
     def last_timings(self) -> dict | None:
         """Timing and dispatch metadata from the most recent explain call.
 
-        ``None`` before the first call. Keys include ``gpu_s``, ``total_s``,
-        ``x_zero_copy``, and the atomic/deterministic tiling actually used — the
-        signals needed to tune ``rows_per_simdgroup``, ``accumulation``, and the
-        deterministic scratch budget.
+        Returns ``None`` before the first call. The ``tree_kernel`` entry reports
+        ``"fused"``, ``"compact"``, ``"pathwise"``, or ``"none"`` when no kernel ran.
+        Other entries include ``gpu_s``, ``total_s``, ``x_zero_copy`` and tile counts.
         """
         return self._native.last_timings
 
     def trim_buffers(self) -> None:
         """Release persistent native buffers retained across calls.
 
-        They regrow on demand; call after an unusually large batch so a long-lived
-        explainer does not keep the peak allocation resident.
+        This also frees idle output buffers. Arrays still in use remain valid.
         """
         self._native.trim_buffers()
