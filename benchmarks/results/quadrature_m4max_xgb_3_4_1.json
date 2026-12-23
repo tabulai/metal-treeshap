@@ -1,0 +1,800 @@
+{
+  "schema": "metal_treeshap.quadrature.v1",
+  "created_utc": "2026-12-23T00:51:20Z",
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.13.3",
+    "numpy": "2.5.2",
+    "xgboost": "3.4.1",
+    "libxgboost": "libxgboost.dylib",
+    "xgboost_build_info": {
+      "BUILTIN_PREFETCH_PRESENT": true,
+      "CLANG_VERSION": [
+        15,
+        0,
+        0
+      ],
+      "DEBUG": false,
+      "MM_PREFETCH_PRESENT": false,
+      "USE_CUDA": false,
+      "USE_DLOPEN_NCCL": false,
+      "USE_FEDERATED": false,
+      "USE_NCCL": false,
+      "USE_OPENMP": true,
+      "USE_RMM": false
+    },
+    "libxgboost_sha256": "5aef338ede7b84ae7d3405a306614de1d326ccaad033a2f14242aedd421359bc",
+    "metal_treeshap": "0.1.1",
+    "metal_sha256": {
+      "__init__.py": "4e1a91519cce6b6be4e9d64e74121b94c4cff2649e5c362de5954f8f0c79b604",
+      "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
+      "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
+      "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
+      "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+    },
+    "benchmark_sha256": "30545a5c4699b0393a50e4bc1c97cfd2f7f6a00969b2bdd1f4fcdeb50d264f9b",
+    "chip": "Apple M4 Max"
+  },
+  "design": {
+    "rows": 8192,
+    "rounds": 6,
+    "warmup": 2,
+    "seed": 20260712,
+    "nthread": 16,
+    "accumulation": "atomic",
+    "absolute_tolerance": 0.001,
+    "speedup": "median of paired wall-time ratios"
+  },
+  "workloads": {
+    "shallow": {
+      "train_rows": 4000,
+      "features": 12,
+      "boosting_rounds": 200,
+      "depth": 4,
+      "eta": 0.05,
+      "groups": 1,
+      "trees": 200,
+      "leaves": 3046,
+      "max_distinct_features": 4,
+      "paths_by_order": {
+        "1": 635,
+        "2": 2411
+      },
+      "model_sha256": "cb7b17544fe2cac5e5b8fd9713cf7a3c8b67230fb8546f8ef10f885369073325",
+      "input_sha256": "6196af33c609c014ec06dd808cafde367d90fba1c0a5968dba053228d3735a0e",
+      "quadrature_points": {
+        "treeshap": 0,
+        "quadrature": 2
+      },
+      "setup_s": {
+        "generate_and_train": 0.12570695899194106,
+        "cpu_dmatrix": 0.00037587503902614117,
+        "compile_treeshap": 0.09848233399679884,
+        "compile_quadrature": 0.03498362499522045,
+        "first_call_cpu": 0.05496674997266382,
+        "first_call_treeshap": 0.00778670801082626,
+        "first_call_quadrature": 0.001390583987813443
+      },
+      "order": [
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ],
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ]
+      ],
+      "samples_s": {
+        "cpu": [
+          0.06387558300048113,
+          0.06101025000680238,
+          0.07268833299167454,
+          0.07090379198780283,
+          0.0687686669989489,
+          0.07453024998540059
+        ],
+        "treeshap": [
+          0.005129833007231355,
+          0.004872167017310858,
+          0.005394125008024275,
+          0.005080665985587984,
+          0.005047667014878243,
+          0.0053675000090152025
+        ],
+        "quadrature": [
+          0.0003273330512456596,
+          0.00031637499341741204,
+          0.0003683330141939223,
+          0.0003673749743029475,
+          0.00030554202385246754,
+          0.00039962498703971505
+        ]
+      },
+      "median_s": {
+        "cpu": 0.06983622949337587,
+        "treeshap": 0.0051052494964096695,
+        "quadrature": 0.00034735401277430356
+      },
+      "paired_speedup": {
+        "treeshap_vs_cpu": 13.54965746092893,
+        "quadrature_vs_cpu": 194.0702861576545,
+        "quadrature_vs_treeshap": 15.02233552858285
+      },
+      "errors": {
+        "cpu_sum_vs_margin": {
+          "max_abs": 8.79273284226656e-06,
+          "mean_abs": 6.563156677574788e-07
+        },
+        "treeshap_sum_vs_margin": {
+          "max_abs": 1.8111546523869038e-05,
+          "mean_abs": 1.0702835057524451e-06
+        },
+        "quadrature_sum_vs_margin": {
+          "max_abs": 1.0331161320209503e-05,
+          "mean_abs": 8.228140006838469e-07
+        },
+        "cpu_vs_treeshap": {
+          "max_abs": 1.52587890625e-05,
+          "mean_abs": 1.203216149072478e-07
+        },
+        "cpu_vs_quadrature": {
+          "max_abs": 1.049041748046875e-05,
+          "mean_abs": 7.300229099930593e-08
+        },
+        "treeshap_vs_quadrature": {
+          "max_abs": 2.193450927734375e-05,
+          "mean_abs": 1.2849886172050946e-07
+        }
+      }
+    },
+    "stress": {
+      "train_rows": 4000,
+      "features": 12,
+      "boosting_rounds": 500,
+      "depth": 8,
+      "eta": 0.03,
+      "groups": 1,
+      "trees": 500,
+      "leaves": 60741,
+      "max_distinct_features": 8,
+      "paths_by_order": {
+        "1": 566,
+        "2": 23049,
+        "4": 37126
+      },
+      "model_sha256": "195e4aee4965b8d68b7442fc3e7e6d2b0408e7aea60554fa6e1adcbb76333c84",
+      "input_sha256": "6196af33c609c014ec06dd808cafde367d90fba1c0a5968dba053228d3735a0e",
+      "quadrature_points": {
+        "treeshap": 0,
+        "quadrature": 4
+      },
+      "setup_s": {
+        "generate_and_train": 0.9499217500560917,
+        "cpu_dmatrix": 0.0005598749849013984,
+        "compile_treeshap": 0.5386252080206759,
+        "compile_quadrature": 0.4977910830057226,
+        "first_call_cpu": 1.6528824580018409,
+        "first_call_treeshap": 0.2074971660040319,
+        "first_call_quadrature": 0.007109791971743107
+      },
+      "order": [
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ],
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ]
+      ],
+      "samples_s": {
+        "cpu": [
+          2.5619231250020675,
+          2.63685891602654,
+          2.4241801250027493,
+          2.7178296660422347,
+          2.7967331249965355,
+          2.6052964589907788
+        ],
+        "treeshap": [
+          0.2125440000090748,
+          0.2620641249814071,
+          0.2119902079575695,
+          0.21706604200880975,
+          0.27400937501806766,
+          0.22137758298777044
+        ],
+        "quadrature": [
+          0.006902416993398219,
+          0.0069698329898528755,
+          0.008409292029682547,
+          0.007551999995484948,
+          0.006699917023070157,
+          0.008163624966982752
+        ]
+      },
+      "median_s": {
+        "cpu": 2.6210776875086594,
+        "treeshap": 0.2192218124982901,
+        "quadrature": 0.007260916492668912
+      },
+      "paired_speedup": {
+        "treeshap_vs_cpu": 11.601952511957219,
+        "quadrature_vs_cpu": 365.52264929707536,
+        "quadrature_vs_treeshap": 29.76777354005894
+      },
+      "errors": {
+        "cpu_sum_vs_margin": {
+          "max_abs": 1.826789230108261e-05,
+          "mean_abs": 1.2534693623611481e-06
+        },
+        "treeshap_sum_vs_margin": {
+          "max_abs": 7.106130942702293e-05,
+          "mean_abs": 6.1661817231239745e-06
+        },
+        "quadrature_sum_vs_margin": {
+          "max_abs": 4.15859030908905e-05,
+          "mean_abs": 3.018282364243563e-06
+        },
+        "cpu_vs_treeshap": {
+          "max_abs": 6.628036499023438e-05,
+          "mean_abs": 7.100509728979647e-07
+        },
+        "cpu_vs_quadrature": {
+          "max_abs": 3.4332275390625e-05,
+          "mean_abs": 3.609669345911533e-07
+        },
+        "treeshap_vs_quadrature": {
+          "max_abs": 7.724761962890625e-05,
+          "mean_abs": 7.437360274412162e-07
+        }
+      }
+    },
+    "wide": {
+      "train_rows": 6000,
+      "features": 256,
+      "boosting_rounds": 400,
+      "depth": 6,
+      "eta": 0.04,
+      "groups": 1,
+      "trees": 400,
+      "leaves": 23490,
+      "max_distinct_features": 6,
+      "paths_by_order": {
+        "1": 8,
+        "2": 1252,
+        "4": 22230
+      },
+      "model_sha256": "44cbdf25441c852579909785312e99f99e1071ae01d569181ea4e1572982ec39",
+      "input_sha256": "a97ce0766c2dc4dc6d27983aa217ac515aafc7ffc6dcebd0c45a2522d15348c7",
+      "quadrature_points": {
+        "treeshap": 0,
+        "quadrature": 4
+      },
+      "setup_s": {
+        "generate_and_train": 5.049341792007908,
+        "cpu_dmatrix": 0.0022684590076096356,
+        "compile_treeshap": 0.2633760839817114,
+        "compile_quadrature": 0.23305504099698737,
+        "first_call_cpu": 0.8108859169878997,
+        "first_call_treeshap": 0.11498924996703863,
+        "first_call_quadrature": 0.005466750008054078
+      },
+      "order": [
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ],
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ]
+      ],
+      "samples_s": {
+        "cpu": [
+          0.8761900829849765,
+          0.8612189160194248,
+          0.7544393339776434,
+          0.8685892909998074,
+          0.9054542499943636,
+          0.7325395420193672
+        ],
+        "treeshap": [
+          0.11244458303553984,
+          0.12124012497952208,
+          0.1108259999891743,
+          0.11231387499719858,
+          0.12827899999683723,
+          0.11245570803293958
+        ],
+        "quadrature": [
+          0.002294291974976659,
+          0.0023510000319220126,
+          0.0020750000257976353,
+          0.0025323329609818757,
+          0.0022142910165712237,
+          0.002075791999232024
+        ]
+      },
+      "median_s": {
+        "cpu": 0.8649041035096161,
+        "treeshap": 0.11245014553423971,
+        "quadrature": 0.0022542914957739413
+      },
+      "paired_speedup": {
+        "treeshap_vs_cpu": 7.080945501876149,
+        "quadrature_vs_cpu": 364.9527326086136,
+        "quadrature_vs_treeshap": 52.48985857357232
+      },
+      "errors": {
+        "cpu_sum_vs_margin": {
+          "max_abs": 9.518808383290889e-06,
+          "mean_abs": 8.779711527500539e-07
+        },
+        "treeshap_sum_vs_margin": {
+          "max_abs": 1.5406823251851165e-05,
+          "mean_abs": 2.377066646946194e-06
+        },
+        "quadrature_sum_vs_margin": {
+          "max_abs": 8.528967555321287e-06,
+          "mean_abs": 1.1644422943559117e-06
+        },
+        "cpu_vs_treeshap": {
+          "max_abs": 8.225440979003906e-06,
+          "mean_abs": 2.6623253957395233e-08
+        },
+        "cpu_vs_quadrature": {
+          "max_abs": 4.172325134277344e-06,
+          "mean_abs": 1.1521161228410899e-08
+        },
+        "treeshap_vs_quadrature": {
+          "max_abs": 9.179115295410156e-06,
+          "mean_abs": 2.7787391179983594e-08
+        }
+      }
+    },
+    "multiclass": {
+      "train_rows": 6000,
+      "features": 32,
+      "boosting_rounds": 150,
+      "depth": 6,
+      "eta": 0.05,
+      "groups": 8,
+      "trees": 1200,
+      "leaves": 62674,
+      "max_distinct_features": 6,
+      "paths_by_order": {
+        "1": 35,
+        "2": 3239,
+        "4": 59400
+      },
+      "model_sha256": "56a6a993fbd9ebdecd02dffe2b299fc4f77676678cda6e79a1bcd7828922fbd4",
+      "input_sha256": "23dca7df5585cbf56152f0765acc587e9cd77871600f413aeb48377dd592ca34",
+      "quadrature_points": {
+        "treeshap": 0,
+        "quadrature": 4
+      },
+      "setup_s": {
+        "generate_and_train": 2.768517917022109,
+        "cpu_dmatrix": 0.0005560829886235297,
+        "compile_treeshap": 0.5756929999915883,
+        "compile_quadrature": 0.5055994170252234,
+        "first_call_cpu": 2.421462166996207,
+        "first_call_treeshap": 0.31882225000299513,
+        "first_call_quadrature": 0.007106499979272485
+      },
+      "order": [
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ],
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ]
+      ],
+      "samples_s": {
+        "cpu": [
+          2.2427823749603704,
+          2.3412788339774124,
+          2.1031302909832448,
+          2.3411924169631675,
+          2.308234999945853,
+          2.1146350000053644
+        ],
+        "treeshap": [
+          0.3159088749671355,
+          0.41191279102349654,
+          0.32609862502431497,
+          0.30881608300842345,
+          0.39013237500330433,
+          0.31788858299842104
+        ],
+        "quadrature": [
+          0.00714837497798726,
+          0.005920708004850894,
+          0.00808429199969396,
+          0.006925249996129423,
+          0.005650584003888071,
+          0.007893208006862551
+        ]
+      },
+      "median_s": {
+        "cpu": 2.2755086874531116,
+        "treeshap": 0.321993604011368,
+        "quadrature": 0.0070368124870583415
+      },
+      "paired_speedup": {
+        "treeshap_vs_cpu": 6.550747533918707,
+        "quadrature_vs_cpu": 325.9066433862074,
+        "quadrature_vs_treeshap": 44.39293692730534
+      },
+      "errors": {
+        "cpu_sum_vs_margin": {
+          "max_abs": 2.5872141122817993e-06,
+          "mean_abs": 3.4142724157637527e-07
+        },
+        "treeshap_sum_vs_margin": {
+          "max_abs": 1.0723946616053581e-05,
+          "mean_abs": 1.1700525783184257e-06
+        },
+        "quadrature_sum_vs_margin": {
+          "max_abs": 3.4016557037830353e-06,
+          "mean_abs": 4.510109912446436e-07
+        },
+        "cpu_vs_treeshap": {
+          "max_abs": 8.106231689453125e-06,
+          "mean_abs": 9.014643265778871e-08
+        },
+        "cpu_vs_quadrature": {
+          "max_abs": 3.0994415283203125e-06,
+          "mean_abs": 3.432398085548294e-08
+        },
+        "treeshap_vs_quadrature": {
+          "max_abs": 8.106231689453125e-06,
+          "mean_abs": 9.251134705302371e-08
+        }
+      }
+    },
+    "deep": {
+      "train_rows": 6000,
+      "features": 32,
+      "boosting_rounds": 50,
+      "depth": 12,
+      "eta": 0.04,
+      "groups": 1,
+      "trees": 50,
+      "leaves": 72425,
+      "max_distinct_features": 12,
+      "paths_by_order": {
+        "2": 23,
+        "4": 23928,
+        "8": 48474
+      },
+      "model_sha256": "8340ebe69767c99243bf6544cf065499c7098ad1b5b86363e8d56f441f89488d",
+      "input_sha256": "23dca7df5585cbf56152f0765acc587e9cd77871600f413aeb48377dd592ca34",
+      "quadrature_points": {
+        "treeshap": 0,
+        "quadrature": 8
+      },
+      "setup_s": {
+        "generate_and_train": 1.5485311659867875,
+        "cpu_dmatrix": 0.000542541965842247,
+        "compile_treeshap": 0.9678325419663452,
+        "compile_quadrature": 0.796665458008647,
+        "first_call_cpu": 2.687603708007373,
+        "first_call_treeshap": 0.9998927909764461,
+        "first_call_quadrature": 0.028838916041422635
+      },
+      "order": [
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ],
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ]
+      ],
+      "samples_s": {
+        "cpu": [
+          2.8975276250275783,
+          2.3608668749802746,
+          2.70446824998362,
+          2.7139486669912003,
+          2.230966957984492,
+          2.7432081250008196
+        ],
+        "treeshap": [
+          1.0021312499884516,
+          1.1511312079965137,
+          1.0426754580112174,
+          0.9842593749635853,
+          1.1829284999985248,
+          0.9890018749865703
+        ],
+        "quadrature": [
+          0.019913457974325866,
+          0.018011333013419062,
+          0.015656291972845793,
+          0.022626707970630378,
+          0.016267541970591992,
+          0.01506420795340091
+        ]
+      },
+      "median_s": {
+        "cpu": 2.70920845848741,
+        "treeshap": 1.0224033539998345,
+        "quadrature": 0.017139437492005527
+      },
+      "paired_speedup": {
+        "treeshap_vs_cpu": 2.675564349751382,
+        "quadrature_vs_cpu": 141.3241144739105,
+        "quadrature_vs_treeshap": 64.78196272977857
+      },
+      "errors": {
+        "cpu_sum_vs_margin": {
+          "max_abs": 1.684296876192093e-06,
+          "mean_abs": 2.0457215699209996e-07
+        },
+        "treeshap_sum_vs_margin": {
+          "max_abs": 3.2961281249299645e-05,
+          "mean_abs": 5.554931787887796e-06
+        },
+        "quadrature_sum_vs_margin": {
+          "max_abs": 7.563270628452301e-06,
+          "mean_abs": 1.2786124034235014e-06
+        },
+        "cpu_vs_treeshap": {
+          "max_abs": 1.728534698486328e-05,
+          "mean_abs": 3.8671889384481056e-07
+        },
+        "cpu_vs_quadrature": {
+          "max_abs": 5.602836608886719e-06,
+          "mean_abs": 1.0833845084860751e-07
+        },
+        "treeshap_vs_quadrature": {
+          "max_abs": 1.7881393432617188e-05,
+          "mean_abs": 4.0095087594832644e-07
+        }
+      }
+    },
+    "depth24": {
+      "train_rows": 4000,
+      "features": 64,
+      "boosting_rounds": 16,
+      "depth": 24,
+      "eta": 0.05,
+      "groups": 1,
+      "trees": 16,
+      "leaves": 22031,
+      "max_distinct_features": 24,
+      "paths_by_order": {
+        "2": 22,
+        "4": 1712,
+        "8": 15622,
+        "16": 4675
+      },
+      "model_sha256": "e42df0467aee765fcf5c31202cf3ed2d19ff928e7860e010046e4647a42afc85",
+      "input_sha256": "11245f4efeee396e580bdabc3cb11cb001acd9f5b6eaa8b5f39f941a34360e48",
+      "quadrature_points": {
+        "treeshap": 0,
+        "quadrature": 16
+      },
+      "setup_s": {
+        "generate_and_train": 0.8989431669469923,
+        "cpu_dmatrix": 0.0013186249998398125,
+        "compile_treeshap": 0.5471427920274436,
+        "compile_quadrature": 0.33985554199898615,
+        "first_call_cpu": 0.5041001249919645,
+        "first_call_treeshap": 0.5924944169819355,
+        "first_call_quadrature": 0.016996917023789138
+      },
+      "order": [
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ],
+        [
+          "cpu",
+          "treeshap",
+          "quadrature"
+        ],
+        [
+          "treeshap",
+          "quadrature",
+          "cpu"
+        ],
+        [
+          "quadrature",
+          "cpu",
+          "treeshap"
+        ]
+      ],
+      "samples_s": {
+        "cpu": [
+          0.5677211250294931,
+          0.47572712501278147,
+          0.8190288330079056,
+          0.5886129589634947,
+          0.4547295829979703,
+          0.9192344579496421
+        ],
+        "treeshap": [
+          0.6881154999719001,
+          0.8150620409869589,
+          0.578453709022142,
+          0.7533773749601096,
+          0.7755265000159852,
+          0.6346204580040649
+        ],
+        "quadrature": [
+          0.015189042023848742,
+          0.013057250005658716,
+          0.008871916041243821,
+          0.013974875037092716,
+          0.012174582981970161,
+          0.009723415947519243
+        ]
+      },
+      "median_s": {
+        "cpu": 0.5781670419964939,
+        "treeshap": 0.7207464374660049,
+        "quadrature": 0.012615916493814439
+      },
+      "paired_speedup": {
+        "treeshap_vs_cpu": 0.8031682537542479,
+        "quadrature_vs_cpu": 39.74819586919076,
+        "quadrature_vs_treeshap": 63.06131969202349
+      },
+      "errors": {
+        "cpu_sum_vs_margin": {
+          "max_abs": 3.136601662845351e-07,
+          "mean_abs": 3.921725660882558e-08
+        },
+        "treeshap_sum_vs_margin": {
+          "max_abs": 1.0314281098544598e-05,
+          "mean_abs": 1.366707679794291e-06
+        },
+        "quadrature_sum_vs_margin": {
+          "max_abs": 6.757554729119875e-07,
+          "mean_abs": 4.570861921714594e-08
+        },
+        "cpu_vs_treeshap": {
+          "max_abs": 2.473592758178711e-06,
+          "mean_abs": 4.7100862945496373e-08
+        },
+        "cpu_vs_quadrature": {
+          "max_abs": 5.960464477539062e-07,
+          "mean_abs": 3.081168762812349e-09
+        },
+        "treeshap_vs_quadrature": {
+          "max_abs": 2.4437904357910156e-06,
+          "mean_abs": 4.718241820478371e-08
+        }
+      }
+    }
+  }
+}

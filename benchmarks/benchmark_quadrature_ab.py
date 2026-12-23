@@ -127,16 +127,16 @@ def check(outputs, margin, features, errors, tolerance):
         record("baseline_vs_candidate", diff)
 
 
-def measure(models, x, margin, args):
+def measure_pair(run, features, margin, warmup, rounds):
+    """Alternate two SHAP calls, validating both outputs outside the timers."""
     from benchmark_quadrature import TOLERANCE
 
-    run = {key: partial(model.shap_values, x) for key, model in models.items()}
-    for _ in range(args.warmup):
+    for _ in range(warmup):
         for fn in run.values():
             fn()
     samples = {key: [] for key in ENGINES}
     errors = {}
-    order = [ENGINES, ENGINES[::-1]] * (args.rounds // 2)
+    order = [ENGINES, ENGINES[::-1]] * (rounds // 2)
     for pair in order:
         outputs = {}
         for key in pair:
@@ -144,7 +144,7 @@ def measure(models, x, margin, args):
             start = time.perf_counter_ns()
             outputs[key] = fn()
             samples[key].append((time.perf_counter_ns() - start) * 1e-9)
-        check(outputs, margin, x.shape[1], errors, TOLERANCE)
+        check(outputs, margin, features, errors, TOLERANCE)
         del outputs
     ratios = [a / b for a, b in zip(samples["baseline"], samples["candidate"], strict=True)]
     return {
@@ -182,7 +182,8 @@ def benchmark(name, compilers, args):
     batches = {}
     for rows in args.rows:
         x = test[:rows]
-        result = measure(models, x, margin[:rows], args)
+        run = {key: partial(model.shap_values, x) for key, model in models.items()}
+        result = measure_pair(run, x.shape[1], margin[:rows], args.warmup, args.rounds)
         # Match the differing hash conventions of the two original benchmarks.
         result["input_sha256"] = hashlib.sha256(x).hexdigest() if synthetic else _hash_arrays(x)
         batches[rows] = result
