@@ -398,8 +398,8 @@ if __name__ == "__main__":
              extra_params={"booster": "dart", "rate_drop": 0.2}, fixture=True)
     if xgboost_version() >= (3, 3):
         # In 3.3+, dropout lives directly on the tree booster.  The JSON still says
-        # name=gbtree, with weight_drop adjacent to model; this is distinct from the
-        # <=3.2 wrapper layout exercised by the same "dart" case on older releases.
+        # name=gbtree, with weight_drop beside model in 3.3 and inside it in 3.4+.
+        # Older releases use a DART wrapper, covered by the "dart" case above.
         run_case("dart-xgb33", "reg:squarederror", 6, 600, 64, 3, 12, seed=33,
                  extra_params={"rate_drop": 0.25, "skip_drop": 0.0, "one_drop": 1},
                  fixture=True)

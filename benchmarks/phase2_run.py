@@ -263,6 +263,8 @@ def validate_result(
         raise RuntimeError("native benchmark returned an invalid workload shape")
     if result["configuration"]["accumulation"] != configuration["accumulation"]:
         raise RuntimeError("native result configuration does not match requested mode")
+    if result["configuration"].get("algorithm") != configuration["algorithm"]:
+        raise RuntimeError("native result does not match requested SHAP algorithm")
     if result["configuration"]["model_storage"] != configuration["storage"]:
         raise RuntimeError("native result storage does not match requested mode")
     expected_rows = min(workload["rows"], row_limit) if row_limit else workload["rows"]
@@ -302,6 +304,7 @@ def main() -> None:
         help="workload.json files or their containing directories",
     )
     parser.add_argument("--kernel", type=Path, required=True)
+    parser.add_argument("--algorithm", choices=("quadrature", "treeshap"), default="quadrature")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--rows-per-simdgroup", default="256,1024,4096")
     parser.add_argument("--threads-per-threadgroup", default="64,128,256")
@@ -420,6 +423,7 @@ def main() -> None:
                         {
                             "rows_per_simdgroup": rps,
                             "threads_per_threadgroup": threads,
+                            "algorithm": args.algorithm,
                             "accumulation": accumulation,
                             "storage": storage,
                             "deterministic_scratch_mib": scratch_mib,
@@ -447,6 +451,8 @@ def main() -> None:
                 ",".join(repr(float(value)) for value in workload["intercepts"]),
                 "--kernel",
                 str(kernel),
+                "--algorithm",
+                config["algorithm"],
                 "--warmup",
                 str(args.warmup),
                 "--iterations",

@@ -17,6 +17,9 @@
 //   * Exception safety: constructors acquire every Metal object into local owning
 //     guards and transfer to members only after full validation — a throwing
 //     constructor never leaks earlier acquisitions (validation_v3 finding).
+//   * Atomic quadrature runs a fused tree program (tree_program.h) when the paths of a
+//     model share prefixes, as the paths of any tree do. Other models and accumulation
+//     modes use the kernels that evaluate one path element per lane.
 //   * Explain is serialized by an internal mutex (persistent buffers); all tuning
 //     setters take the same mutex, so tuning cannot race a running explanation. Use one
 //     Explainer per thread for parallelism.
@@ -44,11 +47,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -57,6 +63,7 @@
 #include "../include/metal_treeshap/deterministic.h"
 #include "../include/metal_treeshap/paths.h"
 #include "../include/metal_treeshap/preprocess.h"
+#include "../include/metal_treeshap/tree_program.h"
 
 namespace metal_treeshap {
 
@@ -75,6 +82,18 @@ struct OutputFillParams {  // must match OutputFillParams in treeshap.metal
   uint32_t num_cols;
 };
 
+struct TreeKernelParams {  // must match TreeParams in treeshap.metal
+  uint32_t num_rows;
+  uint32_t row_offset;
+  uint32_t num_cols;
+  uint32_t num_groups;
+  uint32_t num_features;
+  uint32_t num_cells;
+  uint32_t first_piece;
+  uint32_t num_blocks;
+  uint32_t width;
+};
+
 struct DeterministicKernelParams {  // must match DeterministicParams in treeshap.metal
   uint32_t num_rows;
   uint32_t row_offset;
@@ -86,6 +105,19 @@ struct DeterministicKernelParams {  // must match DeterministicParams in treesha
   uint32_t num_active_cells;
   uint32_t num_chunks;
 };
+
+enum class Algorithm { kTreeShap, kQuadrature };
+inline constexpr Algorithm kDefaultAlgorithm = Algorithm::kQuadrature;
+
+inline constexpr const char* AlgorithmName(Algorithm algorithm) {
+  return algorithm == Algorithm::kQuadrature ? "quadrature" : "treeshap";
+}
+
+inline Algorithm ParseAlgorithm(const std::string& value) {
+  if (value == "quadrature") return Algorithm::kQuadrature;
+  if (value == "treeshap") return Algorithm::kTreeShap;
+  throw std::invalid_argument("algorithm must be 'quadrature' or 'treeshap'");
+}
 
 enum class AccumulationMode : uint32_t {
   kAtomic = 0,
@@ -206,7 +238,68 @@ class OwnGuard {
   T* p_;
 };
 
+// Copies host arrays into model buffers, through a blit for private storage. Returns
+// nothing if an allocation fails.
+inline std::vector<OwnGuard<MTL::Buffer>> UploadModel(
+    MTL::Device* device, MTL::CommandQueue* queue, ModelStorageMode storage,
+    std::initializer_list<std::pair<const void*, size_t>> arrays) {
+  using Buffers = std::vector<OwnGuard<MTL::Buffer>>;
+  const bool is_private = storage == ModelStorageMode::kPrivate;
+  Buffers staging, result;
+  for (const auto& [data, bytes] : arrays) {
+    staging.emplace_back(device->newBuffer(data, bytes, MTL::ResourceStorageModeShared));
+    if (!staging.back()) return {};
+    if (!is_private) continue;
+    result.emplace_back(device->newBuffer(bytes, MTL::ResourceStorageModePrivate));
+    if (!result.back()) return {};
+  }
+  if (!is_private) return staging;
+
+  if (!queue) throw std::invalid_argument("null Metal command queue");
+  ScopedPool pool;
+  MTL::CommandBuffer* cmd = queue->commandBuffer();
+  if (!cmd) throw std::runtime_error("failed to create model-upload command buffer");
+  MTL::BlitCommandEncoder* blit = cmd->blitCommandEncoder();
+  if (!blit) throw std::runtime_error("failed to create model-upload blit encoder");
+  for (size_t i = 0; i < staging.size(); ++i) {
+    blit->copyFromBuffer(staging[i].get(), 0, result[i].get(), 0, staging[i]->length());
+  }
+  blit->endEncoding();
+  cmd->commit();
+  cmd->waitUntilCompleted();
+  if (cmd->status() == MTL::CommandBufferStatusError) {
+    throw std::runtime_error(AppendNsError("private model-buffer upload failed", cmd->error()));
+  }
+  return result;
+}
+
+inline OwnGuard<MTL::ComputePipelineState> MakePipeline(MTL::Device* device,
+                                                        MTL::Library* library,
+                                                        const char* name) {
+  auto* fn_name = NS::String::string(name, NS::UTF8StringEncoding);
+  OwnGuard<MTL::Function> fn_g(library->newFunction(fn_name));
+  if (!fn_g) throw std::runtime_error(std::string("kernel '") + name + "' not found");
+  NS::Error* error = nullptr;
+  OwnGuard<MTL::ComputePipelineState> result(
+      device->newComputePipelineState(fn_g.get(), &error));
+  if (!result) {
+    throw std::runtime_error(AppendNsError(
+        std::string("failed to create pipeline state for '") + name + "'", error));
+  }
+  return result;
+}
+
 }  // namespace detail_host
+
+// GPU copy of a tree_program::Program.
+struct TreeProgramBuffers {
+  using Buffer = detail_host::OwnGuard<MTL::Buffer>;
+  Buffer stream, tables, pieces;
+  Buffer features, cells;  // always shared, the host reads them for small batches
+  std::vector<tree_program::Batch> batches;
+  uint32_t num_features = 0;
+  uint32_t num_cells = 0;
+};
 
 // All O(model) state, built once and reused across Explain calls. Immutable after
 // construction. `intercepts` is REQUIRED (margin-space, finite, one per output group,
@@ -218,9 +311,14 @@ class CompiledModel {
   CompiledModel(MTL::Device* device, MTL::CommandQueue* queue,
                 const std::vector<PathElement>& raw_paths, size_t num_groups,
                 size_t num_cols, const std::vector<double>& intercepts,
-                ModelStorageMode storage_mode = ModelStorageMode::kShared)
+                ModelStorageMode storage_mode = ModelStorageMode::kShared,
+                Algorithm algorithm = kDefaultAlgorithm,
+                AccumulationMode initial_mode = AccumulationMode::kAtomic)
       : num_groups_(num_groups), num_cols_(num_cols), storage_mode_(storage_mode) {
     if (!device) throw std::invalid_argument("null Metal device");
+    if (algorithm != Algorithm::kTreeShap && algorithm != Algorithm::kQuadrature) {
+      throw std::invalid_argument("invalid TreeSHAP algorithm");
+    }
     if (storage_mode != ModelStorageMode::kShared &&
         storage_mode != ModelStorageMode::kPrivate) {
       throw std::invalid_argument("invalid model storage mode");
@@ -241,6 +339,17 @@ class CompiledModel {
     }
 
     Preprocessed pp = Preprocess(raw_paths, num_groups, num_cols);  // validates paths
+    if (algorithm == Algorithm::kQuadrature) {
+      // The GPU selects the order for each path. Report the maximum after merging
+      // duplicate splits. Paths consisting of just a root require no integration.
+      static_assert(kBinLimit == 32, "check Metal quadrature orders if path capacity changes");
+      size_t depth = 0, max_depth = 0;
+      for (const auto& e : pp.elements) {
+        depth = e.IsRoot() ? 0 : depth + 1;
+        max_depth = std::max(depth, max_depth);
+      }
+      if (max_depth) quadrature_points_ = std::bit_ceil((max_depth + 1) / 2);
+    }
     num_bins_ = pp.num_bins;
     detail_host::CheckU32(num_bins_, "num_bins");
     // Per-row output traffic implied by each strategy. The baseline writes once per
@@ -304,66 +413,31 @@ class CompiledModel {
         }
       }
 
-      std::vector<GpuPathElement> packed = pp.PackForGpu();
-      const size_t elem_bytes =
-          detail_host::CheckedMul(packed.size(), sizeof(GpuPathElement), "elements");
-      const size_t seg_bytes = detail_host::CheckedMul(
-          pp.bin_segments.size(), sizeof(uint32_t), "segments");
-      const size_t bias_bytes = detail_host::CheckedMul(
-          num_groups, sizeof(float), "bias buffer");
+      const std::vector<GpuPathElement> packed = pp.PackForGpu();
       std::vector<float> bias_f32(num_groups);
       for (size_t g = 0; g < num_groups; g++) {
         bias_f32[g] = static_cast<float>(bias_[g]);
       }
-      // Staging buffers also are the final buffers in shared mode. Keeping allocation in
-      // guards makes every failure path leak-free. Deterministic slot/cell/chunk buffers
+      // Guards make every failure path leak-free. Deterministic slot/cell/chunk buffers
       // are NOT built here — see EnsureDeterministicMetadata.
-      detail_host::OwnGuard<MTL::Buffer> elem_staging(device->newBuffer(
-          packed.data(),
-          elem_bytes,
-          MTL::ResourceStorageModeShared));
-      detail_host::OwnGuard<MTL::Buffer> seg_staging(device->newBuffer(
-          pp.bin_segments.data(),
-          seg_bytes,
-          MTL::ResourceStorageModeShared));
-      // Consumed by the fill_output_bias prefill kernel; tiny and read-only, so shared
-      // storage is right in both model-storage modes.
-      detail_host::OwnGuard<MTL::Buffer> bias_staging(device->newBuffer(
-          bias_f32.data(), bias_bytes, MTL::ResourceStorageModeShared));
-      if (!elem_staging || !seg_staging || !bias_staging) {
-        throw std::runtime_error("model staging-buffer allocation failed");
+      auto buffers = detail_host::UploadModel(
+          device, queue, storage_mode,
+          {{packed.data(), detail_host::CheckedMul(packed.size(), sizeof(GpuPathElement),
+                                                   "elements")},
+           {pp.bin_segments.data(), detail_host::CheckedMul(
+                                        pp.bin_segments.size(), sizeof(uint32_t), "segments")}});
+      detail_host::OwnGuard<MTL::Buffer> bias_staging(
+          device->newBuffer(bias_f32.data(),
+                            detail_host::CheckedMul(num_groups, sizeof(float), "bias buffer"),
+                            MTL::ResourceStorageModeShared));
+      if (buffers.empty() || !bias_staging) {
+        throw std::runtime_error("model buffer allocation failed");
       }
-
-      if (storage_mode == ModelStorageMode::kShared) {
-        elements_ = elem_staging.Transfer();
-        segments_ = seg_staging.Transfer();
-      } else {
-        if (!queue) throw std::invalid_argument("null Metal command queue");
-        detail_host::OwnGuard<MTL::Buffer> elem_private(
-            device->newBuffer(elem_bytes, MTL::ResourceStorageModePrivate));
-        detail_host::OwnGuard<MTL::Buffer> seg_private(
-            device->newBuffer(seg_bytes, MTL::ResourceStorageModePrivate));
-        if (!elem_private || !seg_private) {
-          throw std::runtime_error("private model-buffer allocation failed");
-        }
-
-        detail_host::ScopedPool pool;
-        MTL::CommandBuffer* cmd = queue->commandBuffer();
-        if (!cmd) throw std::runtime_error("failed to create model-upload command buffer");
-        MTL::BlitCommandEncoder* blit = cmd->blitCommandEncoder();
-        if (!blit) throw std::runtime_error("failed to create model-upload blit encoder");
-        blit->copyFromBuffer(elem_staging.get(), 0, elem_private.get(), 0, elem_bytes);
-        blit->copyFromBuffer(seg_staging.get(), 0, seg_private.get(), 0, seg_bytes);
-        blit->endEncoding();
-        cmd->commit();
-        cmd->waitUntilCompleted();
-        if (cmd->status() == MTL::CommandBufferStatusError) {
-          throw std::runtime_error(detail_host::AppendNsError(
-              "private model-buffer upload failed", cmd->error()));
-        }
-        elements_ = elem_private.Transfer();
-        segments_ = seg_private.Transfer();
+      if (quadrature_points_ && initial_mode == AccumulationMode::kAtomic) {
+        BuildTreeProgram(device, queue, raw_paths);
       }
+      elements_ = buffers[0].Transfer();
+      segments_ = buffers[1].Transfer();
       bias_buf_ = bias_staging.Transfer();
 
       // Device and queue are retained so a private-storage model can still blit its
@@ -397,6 +471,19 @@ class CompiledModel {
   size_t num_groups() const { return num_groups_; }
   size_t num_cols() const { return num_cols_; }
   size_t num_bins() const { return num_bins_; }
+  size_t quadrature_points() const { return quadrature_points_; }
+  uint32_t DefaultRowsPerSimdgroup(AccumulationMode mode) const {
+    if (quadrature_points_ && mode == AccumulationMode::kAtomic) {
+      // Expose more parallelism for tiny models. For wide outputs, limit the
+      // working set of concurrently updated rows to improve cache locality.
+      if (num_bins_ <= 64) return 16;
+      if (num_groups_ * (num_cols_ + 1) >= 4096) return 32;
+    }
+    return 256;
+  }
+  // The fused program of the model, or null if atomic quadrature integrates each path
+  // separately.
+  const TreeProgramBuffers* tree_program() const { return trees_ ? &*trees_ : nullptr; }
   bool empty() const { return elements_ == nullptr; }
   const std::vector<double>& bias() const { return bias_; }
   MTL::Buffer* elements() const { return elements_; }
@@ -442,6 +529,32 @@ class CompiledModel {
   }
 
  private:
+  // The program is optional: without it the model still runs, only more slowly.
+  void BuildTreeProgram(MTL::Device* device, MTL::CommandQueue* queue,
+                        const std::vector<PathElement>& raw_paths) {
+    const auto program =
+        tree_program::Compile(raw_paths, num_groups_, num_cols_, atomic_writes_per_row_);
+    // One block of rows must fit comfortably into the scratch buffer.
+    constexpr size_t kMaxScratchColumns = size_t{1} << 20;
+    if (!program || program->features.size() + program->num_cells > kMaxScratchColumns) return;
+    auto bytes = [](const auto& v) {
+      return std::pair<const void*, size_t>(v.data(), v.size() * sizeof(v[0]));
+    };
+    for (size_t size : {bytes(program->stream).second, bytes(program->tables).second}) {
+      if (size > device->maxBufferLength()) return;
+    }
+    auto code = detail_host::UploadModel(
+        device, queue, storage_mode_,
+        {bytes(program->stream), bytes(program->tables), bytes(program->pieces)});
+    auto maps = detail_host::UploadModel(device, queue, ModelStorageMode::kShared,
+                                         {bytes(program->features), bytes(program->cells)});
+    if (code.empty() || maps.empty()) return;
+    trees_.emplace(TreeProgramBuffers{
+        std::move(code[0]), std::move(code[1]), std::move(code[2]), std::move(maps[0]),
+        std::move(maps[1]), program->batches, static_cast<uint32_t>(program->features.size()),
+        program->num_cells});
+  }
+
   struct DeterministicSourceKey {  // element-order plan inputs, 12 B vs 48 B PathElement
     uint32_t path_idx;
     int32_t feature_idx;
@@ -558,12 +671,14 @@ class CompiledModel {
   }
 
   size_t num_groups_, num_cols_, num_bins_ = 0;
+  size_t quadrature_points_ = 0;
   std::vector<double> bias_;  // path bias + intercept, fp64, per group
   MTL::Device* device_ = nullptr;        // retained for the deferred build
   MTL::CommandQueue* queue_ = nullptr;   // retained; non-null for private storage
   MTL::Buffer* elements_ = nullptr;
   MTL::Buffer* segments_ = nullptr;
   MTL::Buffer* bias_buf_ = nullptr;      // fp32 per-group bias for the prefill kernel
+  std::optional<TreeProgramBuffers> trees_;
   mutable MTL::Buffer* deterministic_slots_ = nullptr;
   mutable MTL::Buffer* deterministic_cells_ = nullptr;  // CHUNK-space [begin, end)
   mutable MTL::Buffer* deterministic_chunks_ = nullptr;
@@ -667,17 +782,7 @@ class Explainer {
         }
       }
       auto make_pipeline = [&](MTL::Library* library, const char* name) {
-        auto* fn_name = NS::String::string(name, NS::UTF8StringEncoding);
-        detail_host::OwnGuard<MTL::Function> fn_g(library->newFunction(fn_name));
-        if (!fn_g) throw std::runtime_error(std::string("kernel '") + name + "' not found");
-        error = nullptr;
-        detail_host::OwnGuard<MTL::ComputePipelineState> result(
-            device_g->newComputePipelineState(fn_g.get(), &error));
-        if (!result) {
-          throw std::runtime_error(detail_host::AppendNsError(
-              std::string("failed to create pipeline state for '") + name + "'", error));
-        }
-        return result;
+        return detail_host::MakePipeline(device_g.get(), library, name);
       };
       pso_g = make_pipeline(lib_g.get(), "shap_first_order");
       simdgroup_pso_g = make_pipeline(lib_g.get(), "shap_first_order_simdgroup");
@@ -687,6 +792,7 @@ class Explainer {
           make_pipeline(precise_lib_g.get(), "reduce_partials_chunks");
       cell_reduce_pso_g =
           make_pipeline(precise_lib_g.get(), "reduce_chunks_serial");
+      library_ = std::move(lib_g);
     }
     if (pso_g->threadExecutionWidth() != 32 ||
         simdgroup_pso_g->threadExecutionWidth() != 32) {
@@ -729,9 +835,17 @@ class Explainer {
                                          size_t num_groups, size_t num_cols,
                                          const std::vector<double>& intercepts,
                                          ModelStorageMode storage_mode =
-                                             ModelStorageMode::kShared) {
+                                             ModelStorageMode::kShared,
+                                         Algorithm algorithm = kDefaultAlgorithm) {
+    // A later mode change remains valid. Models compiled for the other
+    // reducers integrate each path separately if switched to atomic mode.
+    AccumulationMode mode;
+    {
+      std::lock_guard<std::mutex> lock(mu_);
+      mode = accumulation_mode_;
+    }
     return std::make_unique<CompiledModel>(device_, queue_, raw_paths, num_groups, num_cols,
-                                           intercepts, storage_mode);
+                                           intercepts, storage_mode, algorithm, mode);
   }
 
   // phis_out: num_rows * num_groups * (num_cols + 1) floats, fully written (bias +
@@ -748,7 +862,6 @@ class Explainer {
                          float* phis_out, size_t x_capacity_bytes = 0,
                          size_t phis_capacity_bytes = 0) {
     std::lock_guard<std::mutex> lock(mu_);
-    const uint32_t rows_per_sg = rows_per_simdgroup_;  // read under the same mutex
     const uint32_t threads_per_tg = threads_per_threadgroup_;
     const AccumulationMode accumulation = accumulation_mode_;
     const size_t atomic_tile_rows_requested = atomic_tile_rows_;
@@ -766,6 +879,11 @@ class Explainer {
       t.total_s = chr::duration<double>(chr::steady_clock::now() - t0).count();
       return t;  // nothing to write
     }
+    // Clamp to the whole call, never to an individual tile. This preserves
+    // the dispatch geometry and gives the shader a stable bank size.
+    const uint32_t requested = rows_per_simdgroup_ ? rows_per_simdgroup_
+                                                   : model.DefaultRowsPerSimdgroup(accumulation);
+    const uint32_t rows_per_sg = std::min(requested, static_cast<uint32_t>(num_rows));
     if (!X || !phis_out) throw std::invalid_argument("null input/output pointer");
 
     // Bias + intercept prefill is required in every mode.
@@ -779,19 +897,32 @@ class Explainer {
       }
     };
 
-    if (model.empty()) {  // zero-work model (no paths): bias-only, no Metal calls
+    if (model.deterministic_num_partials() == 0) {
+      // Empty and root-only models have no features to attribute in any mode.
       fill_bias(phis_out);
-      t.total_s = chr::duration<double>(chr::steady_clock::now() - t0).count();
-      return t;
-    }
-    if (accumulation == AccumulationMode::kDeterministic &&
-        model.deterministic_num_partials() == 0) {
-      fill_bias(phis_out);  // root-only models have bias but no feature contributions
       t.total_s = chr::duration<double>(chr::steady_clock::now() - t0).count();
       return t;
     }
 
     detail_host::ScopedPool pool;  // scope all autoreleased command objects
+
+    // ---- Row tiles ----
+    const bool tile_atomic = accumulation == AccumulationMode::kAtomic;
+    const TreeProgramBuffers* trees = tile_atomic ? model.tree_program() : nullptr;
+    size_t tile_rows = num_rows;
+    if (tile_atomic && atomic_tile_rows_requested != 0) {
+      tile_rows = std::min(atomic_tile_rows_requested, num_rows);
+    }
+    bool host_transpose = false;
+    if (trees) {
+      tile_rows = std::min(tile_rows, MaxTreeTileRows(*trees));
+      // The two transposing passes cost more to schedule on the GPU than a small batch
+      // takes on the CPU. They also access X and phis_out directly.
+      host_transpose = tile_rows == num_rows && num_rows <= kHostTransposeWords &&
+                       PreparedTreeRows(num_rows, tile_rows) *
+                                   (trees->num_features + trees->num_cells) +
+                               phis_len <= kHostTransposeWords;
+    }
 
     // ---- X buffer: zero-copy when eligible, else persistent staging copy ----
     const size_t x_bytes = detail_host::CheckedMul(
@@ -808,8 +939,9 @@ class Explainer {
     const uintptr_t out_lo = reinterpret_cast<uintptr_t>(phis_out);
     const bool xy_overlap =
         x_lo < out_lo + phis_bytes && out_lo < x_lo + x_bytes;
+    const bool host_reads_x = host_transpose && !xy_overlap;
     size_t wrap_bytes = 0;
-    if (!xy_overlap && (reinterpret_cast<uintptr_t>(X) % page) == 0) {
+    if (!host_reads_x && !xy_overlap && (reinterpret_cast<uintptr_t>(X) % page) == 0) {
       if (x_bytes % page == 0) {
         wrap_bytes = x_bytes;
       } else if (x_capacity_bytes >= x_bytes) {
@@ -827,7 +959,9 @@ class Explainer {
     }
     detail_host::OwnGuard<MTL::Buffer> x_guard(x_wrapped);  // released on all exits
     MTL::Buffer* x_buf = x_wrapped;
-    if (!x_buf) {
+    if (host_reads_x) {
+      t.x_zero_copy = true;
+    } else if (!x_buf) {
       EnsureCapacity(&x_staging_, x_bytes);
       std::memcpy(x_staging_->contents(), X, x_bytes);
       x_buf = x_staging_;
@@ -836,11 +970,12 @@ class Explainer {
 
     // ---- Output buffer: wrap the caller's page-aligned allocation zero-copy, else
     // the persistent staging buffer. The zeros + bias prefill runs on the GPU
-    // (fill_output_bias) so no CPU pass touches the output before dispatch; outputs
-    // beyond the fill kernel's 32-bit grid fall back to the CPU fill. ----
+    // (fill_output_bias) except for small atomic quadrature outputs and
+    // outputs beyond the fill kernel's 32-bit grid. The tree program writes the whole
+    // output in its last pass instead. ----
     MTL::Buffer* phis_wrapped = nullptr;
     size_t phis_wrap_bytes = 0;
-    if ((reinterpret_cast<uintptr_t>(phis_out) % page) == 0) {
+    if (!host_transpose && (reinterpret_cast<uintptr_t>(phis_out) % page) == 0) {
       if (phis_bytes % page == 0) {
         phis_wrap_bytes = phis_bytes;
       } else if (phis_capacity_bytes >= phis_bytes) {
@@ -856,13 +991,19 @@ class Explainer {
     }
     detail_host::OwnGuard<MTL::Buffer> phis_guard(phis_wrapped);  // released on all exits
     MTL::Buffer* out_buf = phis_wrapped;
-    if (!out_buf) {
+    if (host_transpose) {
+      t.output_zero_copy = true;
+    } else if (!out_buf) {
       EnsureCapacity(&phis_buf_, phis_bytes);
       out_buf = phis_buf_;
     }
+    // A tiny shared output is cheaper to initialize here than to dispatch a
+    // separate fill kernel and barrier. Aliased inputs have already been staged.
+    const bool small_output = model.quadrature_points() && accumulation == AccumulationMode::kAtomic
+                              && phis_bytes <= 16 * 1024;
     const bool gpu_prefill =
-        phis_len <= std::numeric_limits<uint32_t>::max();  // fill kernel tid is 32-bit
-    if (!gpu_prefill) fill_bias(static_cast<float*>(out_buf->contents()));
+        !trees && !small_output && phis_len <= std::numeric_limits<uint32_t>::max();
+    if (!trees && !gpu_prefill) fill_bias(static_cast<float*>(out_buf->contents()));
 
     // ---- Dispatch geometry: every throwing check runs BEFORE the encoder opens ----
     // A throw while a command encoder is open must not unwind: the autorelease pool
@@ -887,17 +1028,14 @@ class Explainer {
     };
 
     const bool deterministic = accumulation == AccumulationMode::kDeterministic;
-    size_t tile_rows = num_rows;
+    auto* contribution_pso = trees ? nullptr : ContributionPipeline(model, accumulation);
     size_t det_partials = 0, det_active_cells = 0, det_chunks = 0;
     if (!deterministic) {
-      const bool tile_atomic = accumulation == AccumulationMode::kAtomic;
-      if (tile_atomic && atomic_tile_rows_requested != 0) {
-        tile_rows = std::min(atomic_tile_rows_requested, num_rows);
-      }
       if (tile_atomic) {
         t.atomic_tile_rows = tile_rows;
         t.atomic_tiles = (num_rows + tile_rows - 1) / tile_rows;
       }
+      if (trees) PrepareTreePipelines(*trees, tile_rows, host_transpose);
     } else {
       det_partials = model.deterministic_num_partials();
       det_active_cells = model.deterministic_num_active_cells();
@@ -955,13 +1093,27 @@ class Explainer {
     // The first tile is the largest and the dispatch bound is monotone in rows, so this
     // one check rejects oversized workloads for every tile (deterministic tiles are
     // additionally pre-bounded by DeterministicTileRows' own 32-bit limits).
-    (void)threadgroup_count(tile_rows);
+    if (!trees) {
+      (void)threadgroup_count(tile_rows);
+    } else {
+      EnsureCapacity(&tree_scratch_buf_, detail_host::CheckedMul(
+          ScratchTreeRows(tile_rows) * sizeof(float),
+          size_t{trees->num_features} + trees->num_cells, "tree scratch"));
+      if (host_transpose) {
+        const auto tk = chr::steady_clock::now();
+        PrepareTreeRows(*trees, num_cols, num_rows,
+                        host_reads_x ? X : static_cast<const float*>(x_buf->contents()));
+        t.upload_s += chr::duration<double>(chr::steady_clock::now() - tk).count();
+      }
+    }
 
     // ---- Encode + dispatch (no throw sites while the encoder is open) ----
     const auto te0 = chr::steady_clock::now();
     MTL::CommandBuffer* cmd = queue_->commandBuffer();
     if (!cmd) throw std::runtime_error("failed to create command buffer");
-    MTL::ComputeCommandEncoder* enc = cmd->computeCommandEncoder();
+    // The batches of a tree program are independent. EncodeTrees() sets the barriers.
+    MTL::ComputeCommandEncoder* enc = cmd->computeCommandEncoder(
+        trees ? MTL::DispatchTypeConcurrent : MTL::DispatchTypeSerial);
     if (!enc) throw std::runtime_error("failed to create compute encoder");
     detail_host::EndEncodingGuard encoding(enc);
 
@@ -980,10 +1132,10 @@ class Explainer {
       enc->memoryBarrier(MTL::BarrierScopeBuffers);
     }
 
-    if (!deterministic) {
-      enc->setComputePipelineState(accumulation == AccumulationMode::kSimdgroup
-                                       ? simdgroup_pso_
-                                       : pso_);
+    if (trees) {
+      EncodeTrees(enc, model, host_transpose ? nullptr : x_buf, out_buf, num_rows, tile_rows);
+    } else if (!deterministic) {
+      enc->setComputePipelineState(contribution_pso);
       enc->setBuffer(x_buf, 0, 0);
       enc->setBuffer(model.elements(), 0, 1);
       enc->setBuffer(model.segments(), 0, 2);
@@ -1011,7 +1163,7 @@ class Explainer {
             static_cast<uint32_t>(det_active_cells),
             static_cast<uint32_t>(det_chunks)};
 
-        enc->setComputePipelineState(partial_pso_);
+        enc->setComputePipelineState(contribution_pso);
         enc->setBuffer(x_buf, 0, 0);
         enc->setBuffer(model.elements(), 0, 1);
         enc->setBuffer(model.segments(), 0, 2);
@@ -1059,7 +1211,9 @@ class Explainer {
     t.gpu_s = cmd->GPUEndTime() - cmd->GPUStartTime();
     t.dispatched = true;
 
-    if (!t.output_zero_copy) {
+    if (host_transpose) {
+      FinishTreeRows(*trees, model.bias(), num_cols, num_rows, phis_out);
+    } else if (!t.output_zero_copy) {
       std::memcpy(phis_out, phis_buf_->contents(), phis_bytes);
     }
 
@@ -1155,6 +1309,7 @@ class Explainer {
       }
     };
     drop(&x_staging_);
+    drop(&tree_scratch_buf_);
     drop(&phis_buf_);
     drop(&deterministic_partials_buf_);
     drop(&deterministic_chunk_sums_buf_);
@@ -1162,6 +1317,7 @@ class Explainer {
 
   ~Explainer() {
     if (x_staging_) x_staging_->release();
+    if (tree_scratch_buf_) tree_scratch_buf_->release();
     if (phis_buf_) phis_buf_->release();
     if (deterministic_partials_buf_) deterministic_partials_buf_->release();
     if (deterministic_chunk_sums_buf_) deterministic_chunk_sums_buf_->release();
@@ -1176,6 +1332,198 @@ class Explainer {
   }
 
  private:
+  // Called under mu_ before encoding. Existing custom kernels and metallibs need
+  // the new entry points only if the caller actually selects quadrature.
+  MTL::ComputePipelineState* ContributionPipeline(const CompiledModel& model,
+                                                   AccumulationMode mode) {
+    if (!model.quadrature_points()) {
+      if (mode == AccumulationMode::kDeterministic) return partial_pso_;
+      return mode == AccumulationMode::kSimdgroup ? simdgroup_pso_ : pso_;
+    }
+    constexpr const char* names[] = {"quadrature_first_order",
+                                    "quadrature_first_order_simdgroup",
+                                    "quadrature_partials"};
+    const auto idx = static_cast<size_t>(mode);
+    auto& pipeline = quadrature_pipelines_[idx];
+    if (!pipeline) {
+      auto p = detail_host::MakePipeline(device_, library_.get(), names[idx]);
+      if (p->threadExecutionWidth() != kBinLimit || p->maxTotalThreadsPerThreadgroup() < 256) {
+        throw std::runtime_error("unsupported Metal thread geometry for quadrature");
+      }
+      pipeline = std::move(p);
+    }
+    return pipeline.get();
+  }
+
+  // ---- Fused tree program. The passes are described in shaders/treeshap.metal. ----
+
+  // Keys and sums of one tile should stay in the GPU's last-level cache.
+  static constexpr size_t kTreeScratchBytes = size_t{24} * 1024 * 1024;
+  // Largest scratch plus output, in floats, that the CPU transposes.
+  static constexpr size_t kHostTransposeWords = size_t{32} * 1024;
+
+  // Low orders process two rows per lane if a tile has enough of them. This depends on the
+  // largest tile of a call, so that a short last tile uses the same arithmetic.
+  static unsigned TreeRowsPerLane(const tree_program::Batch& batch, size_t tile_rows) {
+    return batch.order <= 4 && tile_rows > tree_program::kRowBlock ? 2 : 1;
+  }
+
+  static size_t TreeBlockWidth(size_t tile_rows) {
+    return std::min<size_t>(tile_rows, tree_program::kRowBlock);
+  }
+
+  static size_t ScratchTreeRows(size_t tile_rows) {
+    constexpr size_t block = tree_program::kRowBlock;
+    return tile_rows <= block ? tile_rows : (tile_rows + 2 * block - 1) / (2 * block) * (2 * block);
+  }
+
+  // Rows of the scratch buffer that the lanes may touch in a tile of `rows` rows. A lane
+  // with one row skips the padding, but one with two reads the keys of both.
+  static size_t PreparedTreeRows(size_t rows, size_t tile_rows) {
+    constexpr size_t block = tree_program::kRowBlock;
+    return tile_rows <= block ? rows : (rows + 2 * block - 1) / (2 * block) * (2 * block);
+  }
+
+  static size_t MaxTreeTileRows(const TreeProgramBuffers& trees) {
+    constexpr size_t unit = 2 * tree_program::kRowBlock;
+    const size_t row_bytes = (size_t{trees.num_features} + trees.num_cells) * sizeof(float);
+    size_t rows = kTreeScratchBytes / row_bytes;
+    for (const auto& batch : trees.batches) {  // keep thread positions within 32 bits
+      rows = std::min<size_t>(rows, std::numeric_limits<uint32_t>::max() / batch.num_pieces);
+    }
+    return std::max(rows / unit * unit, unit);
+  }
+
+  MTL::ComputePipelineState* TreePipeline(const tree_program::Batch& batch, size_t tile_rows) {
+    const unsigned rows_per_lane = TreeRowsPerLane(batch, tile_rows);
+    const auto* order = std::find(std::begin(tree_program::kOrders),
+                                  std::end(tree_program::kOrders), batch.order);
+    auto& pipeline =
+        tree_pipelines_[rows_per_lane - 1][order - std::begin(tree_program::kOrders)];
+    if (!pipeline) {
+      const std::string name = "quadrature_trees_q" + std::to_string(batch.order) + "x" +
+                               std::to_string(rows_per_lane);
+      auto p = detail_host::MakePipeline(device_, library_.get(), name.c_str());
+      if (p->threadExecutionWidth() != tree_program::kRowBlock) {
+        throw std::runtime_error("unsupported Metal thread geometry for quadrature");
+      }
+      pipeline = std::move(p);
+    }
+    return pipeline.get();
+  }
+
+  // Creates everything that EncodeTrees() needs, because that function must not throw.
+  void PrepareTreePipelines(const TreeProgramBuffers& trees, size_t tile_rows,
+                            bool host_transpose) {
+    for (const auto& batch : trees.batches) (void)TreePipeline(batch, tile_rows);
+    if (host_transpose || finish_trees_pso_) return;
+    prepare_trees_pso_ = detail_host::MakePipeline(device_, library_.get(), "prepare_tree_rows");
+    finish_trees_pso_ = detail_host::MakePipeline(device_, library_.get(), "finish_tree_rows");
+  }
+
+  void EncodeTrees(MTL::ComputeCommandEncoder* enc, const CompiledModel& model, MTL::Buffer* x,
+                   MTL::Buffer* phis, size_t num_rows, size_t tile_rows) {
+    const TreeProgramBuffers& trees = *model.tree_program();
+    const size_t sums_offset = ScratchTreeRows(tile_rows) * trees.num_features * sizeof(float);
+    const size_t row_cells = model.num_groups() * (model.num_cols() + 1);
+    auto transpose = [&](size_t rows, size_t columns) {
+      const size_t width = std::min<size_t>(rows, tree_program::kRowBlock);
+      enc->dispatchThreads(MTL::Size::Make(rows, columns, 1),
+                           MTL::Size::Make(width, 256 / width, 1));
+    };
+    for (size_t row_offset = 0; row_offset < num_rows; row_offset += tile_rows) {
+      const size_t rows = std::min(tile_rows, num_rows - row_offset);
+      TreeKernelParams params{static_cast<uint32_t>(rows),
+                              static_cast<uint32_t>(row_offset),
+                              static_cast<uint32_t>(model.num_cols()),
+                              static_cast<uint32_t>(model.num_groups()),
+                              trees.num_features, trees.num_cells, 0, 0,
+                              static_cast<uint32_t>(TreeBlockWidth(tile_rows))};
+      if (x) {
+        if (row_offset) enc->memoryBarrier(MTL::BarrierScopeBuffers);  // scratch reuse
+        enc->setComputePipelineState(prepare_trees_pso_.get());
+        enc->setBuffer(x, 0, 0);
+        enc->setBuffer(trees.features.get(), 0, 1);
+        enc->setBuffer(tree_scratch_buf_, 0, 2);
+        enc->setBuffer(tree_scratch_buf_, sums_offset, 3);
+        enc->setBytes(&params, sizeof(params), 4);
+        transpose(PreparedTreeRows(rows, tile_rows),
+                  size_t{trees.num_features} + trees.num_cells);
+        enc->memoryBarrier(MTL::BarrierScopeBuffers);
+      }
+
+      enc->setBuffer(tree_scratch_buf_, 0, 0);
+      enc->setBuffer(trees.stream.get(), 0, 1);
+      enc->setBuffer(trees.tables.get(), 0, 2);
+      enc->setBuffer(trees.pieces.get(), 0, 3);
+      enc->setBuffer(tree_scratch_buf_, sums_offset, 4);
+      for (const auto& batch : trees.batches) {
+        const size_t block = tree_program::kRowBlock * TreeRowsPerLane(batch, tile_rows);
+        params.first_piece = batch.first_piece;
+        params.num_blocks = static_cast<uint32_t>((rows + block - 1) / block);
+        enc->setComputePipelineState(TreePipeline(batch, tile_rows));
+        enc->setBytes(&params, sizeof(params), 5);
+        enc->setBytes(batch.weights, sizeof(batch.weights), 6);
+        enc->dispatchThreadgroups(
+            MTL::Size::Make(size_t{batch.num_pieces} * params.num_blocks, 1, 1),
+            MTL::Size::Make(tree_program::kRowBlock, 1, 1));
+      }
+
+      if (x) {
+        enc->memoryBarrier(MTL::BarrierScopeBuffers);
+        enc->setComputePipelineState(finish_trees_pso_.get());
+        enc->setBuffer(tree_scratch_buf_, sums_offset, 0);
+        enc->setBuffer(trees.cells.get(), 0, 1);
+        enc->setBuffer(model.bias_buffer(), 0, 2);
+        enc->setBuffer(phis, 0, 3);
+        enc->setBytes(&params, sizeof(params), 4);
+        transpose(rows, row_cells);
+      }
+    }
+  }
+
+  // CPU versions of prepare_tree_rows and finish_tree_rows for a single tile.
+  void PrepareTreeRows(const TreeProgramBuffers& trees, size_t num_cols, size_t num_rows,
+                       const float* X) {
+    const size_t width = TreeBlockWidth(num_rows);
+    const auto* features = static_cast<const uint32_t*>(trees.features->contents());
+    auto* keys = static_cast<int32_t*>(tree_scratch_buf_->contents());
+    auto* sums = reinterpret_cast<float*>(keys) + ScratchTreeRows(num_rows) * trees.num_features;
+    const size_t rows = PreparedTreeRows(num_rows, num_rows);
+    for (size_t block = 0; block < rows; block += width) {
+      const size_t lanes = std::min(width, rows - block);
+      for (size_t f = 0; f < trees.num_features; ++f, keys += width) {
+        for (size_t lane = 0; lane < lanes; ++lane) {
+          const size_t row = block + lane;
+          keys[lane] = row < num_rows ? tree_program::FeatureKey(X[row * num_cols + features[f]])
+                                      : tree_program::kMissingKey;
+        }
+      }
+      for (size_t c = 0; c < trees.num_cells; ++c, sums += width) {
+        std::fill_n(sums, lanes, 0.0f);
+      }
+    }
+  }
+
+  void FinishTreeRows(const TreeProgramBuffers& trees, const std::vector<double>& bias,
+                      size_t num_cols, size_t num_rows, float* phis) const {
+    const size_t width = TreeBlockWidth(num_rows);
+    const auto* cells = static_cast<const int32_t*>(trees.cells->contents());
+    const float* sums = static_cast<const float*>(tree_scratch_buf_->contents()) +
+                        ScratchTreeRows(num_rows) * trees.num_features;
+    for (size_t row = 0; row < num_rows; ++row) {
+      const float* block = sums + row / width * width * trees.num_cells + row % width;
+      const int32_t* cell = cells;
+      for (double group_bias : bias) {
+        for (size_t f = 0; f < num_cols; ++f, ++cell) {
+          *phis++ = *cell < 0 ? 0.0f : block[static_cast<size_t>(*cell) * width];
+        }
+        *phis++ = static_cast<float>(group_bias);
+        ++cell;
+      }
+    }
+  }
+
   void EnsureCapacity(MTL::Buffer** buf, size_t bytes,
                       MTL::ResourceOptions options = MTL::ResourceStorageModeShared) {
     if (*buf && (*buf)->length() >= bytes) return;
@@ -1189,6 +1537,11 @@ class Explainer {
 
   MTL::Device* device_ = nullptr;
   MTL::CommandQueue* queue_ = nullptr;
+  detail_host::OwnGuard<MTL::Library> library_;
+  detail_host::OwnGuard<MTL::ComputePipelineState> quadrature_pipelines_[3];
+  detail_host::OwnGuard<MTL::ComputePipelineState> prepare_trees_pso_, finish_trees_pso_;
+  // By rows per lane and position in tree_program::kOrders.
+  detail_host::OwnGuard<MTL::ComputePipelineState> tree_pipelines_[2][std::size(tree_program::kOrders)];
   MTL::ComputePipelineState* pso_ = nullptr;
   MTL::ComputePipelineState* simdgroup_pso_ = nullptr;
   MTL::ComputePipelineState* output_fill_pso_ = nullptr;
@@ -1197,10 +1550,11 @@ class Explainer {
   MTL::ComputePipelineState* cell_reduce_pso_ = nullptr;
   MTL::Buffer* x_staging_ = nullptr;  // persistent, grown as needed
   MTL::Buffer* phis_buf_ = nullptr;   // persistent, grown as needed
+  MTL::Buffer* tree_scratch_buf_ = nullptr;  // keys, then sums
   MTL::Buffer* deterministic_partials_buf_ = nullptr;
   MTL::Buffer* deterministic_chunk_sums_buf_ = nullptr;
   // M4 Max Phase-2 tuning selected 256 for large ensembles; callers can retune.
-  uint32_t rows_per_simdgroup_ = 256;
+  uint32_t rows_per_simdgroup_ = 0;  // model default until the caller overrides it
   uint32_t threads_per_threadgroup_ = 256;
   AccumulationMode accumulation_mode_ = AccumulationMode::kAtomic;
   size_t atomic_tile_rows_ = 0;  // 0 = full batch in one dispatch

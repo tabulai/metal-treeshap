@@ -1,0 +1,227 @@
+{
+  "chip": "Apple M4 Max",
+  "threads": 16,
+  "macOS": "26.6.2",
+  "xgboost": "3.4.1",
+  "training_xgboost": "3.1.2",
+  "build": {
+    "BUILTIN_PREFETCH_PRESENT": true,
+    "CLANG_VERSION": [
+      15,
+      0,
+      0
+    ],
+    "DEBUG": false,
+    "MM_PREFETCH_PRESENT": false,
+    "USE_CUDA": false,
+    "USE_DLOPEN_NCCL": false,
+    "USE_FEDERATED": false,
+    "USE_NCCL": false,
+    "USE_OPENMP": true,
+    "USE_RMM": false,
+    "library_sha256": "5aef338ede7b84ae7d3405a306614de1d326ccaad033a2f14242aedd421359bc"
+  },
+  "params": {
+    "objective": "reg:squarederror",
+    "max_depth": 6,
+    "eta": 0.05,
+    "tree_method": "hist",
+    "subsample": 0.9,
+    "seed": 42,
+    "nthread": 16
+  },
+  "trees": 400,
+  "model_sha256": "01b13a90757f6d09908ab93ba0fa97f71eee454d3c6d5d11620af4a38f0ee7c8",
+  "versions": {
+    "v0.1.0": {
+      "shader_sha256": "1c9ce3993c756a2f06200d4c4b57187ffd9d7603b32a7d837b7b857e4d1d75c7",
+      "native_sha256": "48b1eb55682388d0ed9389a588b229d70a6f55035ae38dbc05671980155bde41",
+      "setup_s": 0.17825191601878032,
+      "bins": 2046
+    },
+    "optimized": {
+      "shader_sha256": "2d7c9e44607429694ff7b2f0663cbd49c901e0a26bb8221b88222153567655c3",
+      "native_sha256": "d5dc691374fe31468a751d66547db411339967a2cb716f6900184ee9acd6a76f",
+      "setup_s": 0.08179804205428809,
+      "bins": 2046
+    }
+  },
+  "input_sha256": {
+    "train_auto.csv": "3a826e341eeff0f121fadb4345dfa0bbed65dd7813f059ad8020087565a4409c",
+    "test_auto.csv": "f35372e4003a92bc8de844842fbaa64943787321e81c495e31f0950d2187347e"
+  },
+  "design": "One warmup and three interleaved samples per engine. Ratios of median wall times, as in the original notebook. CPU and both GPU versions use the same model. Setup and DMatrix creation excluded. Larger batches repeat the 314 training and 78 test rows in order, truncated to the requested size.",
+  "workloads": {
+    "392": {
+      "median_ms": {
+        "cpu": 28.378333954606205,
+        "v0.1.0": 1.5554580022580922,
+        "optimized": 0.4831249825656414
+      },
+      "speedups": {
+        "v010_cpu": 18.24435884055292,
+        "optimized_cpu": 58.7391150917154,
+        "optimized_v010": 3.2195768349585494
+      },
+      "samples_s": {
+        "cpu": [
+          0.028378333954606205,
+          0.027217416965868324,
+          0.032254917023237795
+        ],
+        "v0.1.0": [
+          0.0015554580022580922,
+          0.001581291959155351,
+          0.001489458023570478
+        ],
+        "optimized": [
+          0.00044283398892730474,
+          0.000634166004601866,
+          0.0004831249825656414
+        ]
+      },
+      "order": [
+        [
+          "v0.1.0",
+          "optimized",
+          "cpu"
+        ],
+        [
+          "cpu",
+          "optimized",
+          "v0.1.0"
+        ],
+        [
+          "v0.1.0",
+          "optimized",
+          "cpu"
+        ]
+      ],
+      "errors": {
+        "v0.1.0": 3.814697265625e-05,
+        "v0.1.0_sum_vs_margin": 4.537031054496765e-05,
+        "optimized": 3.6716461181640625e-05,
+        "optimized_sum_vs_margin": 5.008094012737274e-05,
+        "cpu": 0.0,
+        "cpu_sum_vs_margin": 4.3645501136779785e-05
+      },
+      "x_sha256": "701042827ecda1616e9a65326d291631ff52c217c0ac61f4f3bd8f3adb2900f4"
+    },
+    "8000": {
+      "median_ms": {
+        "cpu": 582.0816250052303,
+        "v0.1.0": 26.77979099098593,
+        "optimized": 5.248958012089133
+      },
+      "speedups": {
+        "v010_cpu": 21.735853920635858,
+        "optimized_cpu": 110.894700179466,
+        "optimized_v010": 5.101925168635009
+      },
+      "samples_s": {
+        "cpu": [
+          0.5820816250052303,
+          0.5682807919802144,
+          0.599275459011551
+        ],
+        "v0.1.0": [
+          0.02677979099098593,
+          0.026197707979008555,
+          0.026988916972186416
+        ],
+        "optimized": [
+          0.005154874990694225,
+          0.005289916007313877,
+          0.005248958012089133
+        ]
+      },
+      "order": [
+        [
+          "v0.1.0",
+          "optimized",
+          "cpu"
+        ],
+        [
+          "optimized",
+          "v0.1.0",
+          "cpu"
+        ],
+        [
+          "cpu",
+          "v0.1.0",
+          "optimized"
+        ]
+      ],
+      "errors": {
+        "v0.1.0": 4.0531158447265625e-05,
+        "v0.1.0_sum_vs_margin": 6.755441427230835e-05,
+        "optimized": 4.100799560546875e-05,
+        "optimized_sum_vs_margin": 5.987286567687988e-05,
+        "cpu": 0.0,
+        "cpu_sum_vs_margin": 4.3645501136779785e-05
+      },
+      "x_sha256": "1ef5ccc8beca032d064373358f71bb8c688566ee03d1f57f259e420404970474"
+    },
+    "64000": {
+      "median_ms": {
+        "cpu": 4965.046875004191,
+        "v0.1.0": 212.44279202073812,
+        "optimized": 40.4511250089854
+      },
+      "speedups": {
+        "v010_cpu": 23.371218330248247,
+        "optimized_cpu": 122.74187365373166,
+        "optimized_v010": 5.2518389037028825
+      },
+      "samples_s": {
+        "cpu": [
+          4.856572916964069,
+          4.978201541991439,
+          4.965046875004191
+        ],
+        "v0.1.0": [
+          0.2140536659862846,
+          0.21087466698372737,
+          0.21244279202073812
+        ],
+        "optimized": [
+          0.0404511250089854,
+          0.03933400003006682,
+          0.040535249980166554
+        ]
+      },
+      "order": [
+        [
+          "cpu",
+          "v0.1.0",
+          "optimized"
+        ],
+        [
+          "optimized",
+          "v0.1.0",
+          "cpu"
+        ],
+        [
+          "v0.1.0",
+          "optimized",
+          "cpu"
+        ]
+      ],
+      "errors": {
+        "v0.1.0": 4.5299530029296875e-05,
+        "v0.1.0_sum_vs_margin": 6.923079490661621e-05,
+        "optimized": 4.6253204345703125e-05,
+        "optimized_sum_vs_margin": 6.26295804977417e-05,
+        "cpu": 0.0,
+        "cpu_sum_vs_margin": 4.3645501136779785e-05
+      },
+      "x_sha256": "25fdd2ecf906886bb6bb339cba188d67a6c27f1f59b05bf8a5de3f23d9b4b895"
+    }
+  },
+  "test_errors": {
+    "v0.1.0": 2.9087066650390625e-05,
+    "v0.1.0_sum_vs_margin": 3.87728214263916e-05,
+    "optimized": 2.4318695068359375e-05,
+    "optimized_sum_vs_margin": 2.7949921786785126e-05
+  }
+}

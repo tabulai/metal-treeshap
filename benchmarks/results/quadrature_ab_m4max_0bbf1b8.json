@@ -1,0 +1,5223 @@
+{
+  "schema": "metal_treeshap.quadrature_ab.v1",
+  "created_utc": "2026-12-23T00:20:49Z",
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.13.3",
+    "numpy": "2.5.2",
+    "xgboost": "3.4.1",
+    "libxgboost": "libxgboost.dylib",
+    "xgboost_build_info": {
+      "BUILTIN_PREFETCH_PRESENT": true,
+      "CLANG_VERSION": [
+        15,
+        0,
+        0
+      ],
+      "DEBUG": false,
+      "MM_PREFETCH_PRESENT": false,
+      "USE_CUDA": false,
+      "USE_DLOPEN_NCCL": false,
+      "USE_FEDERATED": false,
+      "USE_NCCL": false,
+      "USE_OPENMP": true,
+      "USE_RMM": false
+    },
+    "libxgboost_sha256": "5aef338ede7b84ae7d3405a306614de1d326ccaad033a2f14242aedd421359bc",
+    "chip": "Apple M4 Max",
+    "wheels": {
+      "baseline": {
+        "version": "0.1.1",
+        "sha256": {
+          "__init__.py": "4e1a91519cce6b6be4e9d64e74121b94c4cff2649e5c362de5954f8f0c79b604",
+          "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
+          "_native.cpython-313-darwin.so": "d3a640eeb1034be83e4691e6f6200d92aaa6b046c3fc5fd23f1de57fc18f39a5",
+          "explainer.py": "8650029a2e02733b6a5b3d691db850c9f008dfd3e92e22a936ead8501e138c63",
+          "treeshap.metal": "2d7c9e44607429694ff7b2f0663cbd49c901e0a26bb8221b88222153567655c3"
+        }
+      },
+      "candidate": {
+        "version": "0.1.1",
+        "sha256": {
+          "__init__.py": "4e1a91519cce6b6be4e9d64e74121b94c4cff2649e5c362de5954f8f0c79b604",
+          "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
+          "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
+          "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
+          "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+        }
+      }
+    },
+    "scikit_learn": "1.9.0",
+    "pandas": "3.0.5",
+    "scripts_sha256": {
+      "benchmark_quadrature_ab.py": "86a83840940caa0f63da238c698826640eb9190af6a806ca1c623779ac5be814",
+      "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
+      "benchmark_quadrature.py": "30545a5c4699b0393a50e4bc1c97cfd2f7f6a00969b2bdd1f4fcdeb50d264f9b",
+      "benchmark_real_batches.py": "594ff23ab73c808ea7c17787558aa4098bc98f1a862d5da87d8e38856d7de6d4"
+    }
+  },
+  "design": {
+    "rows": [
+      1,
+      32,
+      256,
+      1024,
+      8192
+    ],
+    "rounds": 8,
+    "warmup": 2,
+    "seed": 20260712,
+    "nthread": 16,
+    "algorithm": "quadrature",
+    "accumulation": "atomic",
+    "speedup": "median paired baseline / candidate wall time",
+    "absolute_tolerance": 0.001
+  },
+  "workloads": {
+    "shallow": {
+      "trees": 200,
+      "leaves": 3046,
+      "max_distinct_features": 4,
+      "paths_by_order": {
+        "1": 635,
+        "2": 2411
+      },
+      "model_sha256": "e82498bcce9c475d53c1a7d82608895d8dfd2eed08ed329dc48b75ccbf862649",
+      "features": 12,
+      "compile_s": {
+        "baseline": 0.08835637499578297,
+        "candidate": 0.022450042015407234
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000173792,
+              0.00015916700000000002,
+              0.000173792,
+              0.000154042,
+              0.000166209,
+              0.00016900000000000002,
+              0.000154875,
+              0.00020025000000000002
+            ],
+            "candidate": [
+              0.000136875,
+              0.00014670900000000002,
+              0.00014333300000000002,
+              0.000161583,
+              0.00013816700000000002,
+              0.000148834,
+              0.000136166,
+              0.00012708400000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00016760450000000002,
+            "candidate": 0.00014075000000000003
+          },
+          "paired_speedup": 1.1701778801649447,
+          "candidate_wins": 7,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 9.743571354192682e-07,
+            "candidate_sum_vs_margin": 1.9593062461353838e-07,
+            "baseline_vs_candidate": 7.748603820800781e-07
+          },
+          "input_sha256": "7a1207bb703104f5586c7a1d897eaef21fcba185c53ffa910a690d3d23ce91b5"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000169375,
+              0.000171208,
+              0.000177459,
+              0.000165167,
+              0.000166042,
+              0.00015675000000000002,
+              0.00016683300000000002,
+              0.0001605
+            ],
+            "candidate": [
+              0.000128292,
+              0.000132375,
+              0.000125833,
+              0.00013604100000000002,
+              0.00012954200000000001,
+              0.000119667,
+              0.00013025,
+              0.00013162500000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00016643750000000003,
+            "candidate": 0.000129896
+          },
+          "paired_speedup": 1.2875589479192102,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 5.861278623342514e-06,
+            "candidate_sum_vs_margin": 3.889465006068349e-06,
+            "baseline_vs_candidate": 6.198883056640625e-06
+          },
+          "input_sha256": "0f37779e39dacc2660ef601e09b18bec6a864164db342546c9b820b5d1545ea8"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00023858400000000002,
+              0.000231625,
+              0.000224125,
+              0.00023166700000000002,
+              0.000228833,
+              0.00023058400000000001,
+              0.00023833300000000002,
+              0.000234667
+            ],
+            "candidate": [
+              0.000149125,
+              0.000133167,
+              0.00013916700000000002,
+              0.000145708,
+              0.000150667,
+              0.00013800000000000002,
+              0.0001385,
+              0.000131375
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000231646,
+            "candidate": 0.0001388335
+          },
+          "paired_speedup": 1.6406868676076067,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 8.454953785985708e-06,
+            "candidate_sum_vs_margin": 7.228925824165344e-06,
+            "baseline_vs_candidate": 8.58306884765625e-06
+          },
+          "input_sha256": "f95e510bd0c3fc33a29ea97de68f90cfe7fc85ae253a3818db0fa16a1ce7f74d"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00034829100000000003,
+              0.000346875,
+              0.00035108400000000004,
+              0.00035625,
+              0.0003525,
+              0.000339083,
+              0.000354958,
+              0.000333292
+            ],
+            "candidate": [
+              0.00017879200000000002,
+              0.000168958,
+              0.00018116600000000002,
+              0.00018679200000000002,
+              0.000184,
+              0.000186125,
+              0.00017212500000000002,
+              0.00017816700000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00034968750000000006,
+            "candidate": 0.00017997900000000003
+          },
+          "paired_speedup": 1.9268370822771717,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.2974138371646404e-05,
+            "candidate_sum_vs_margin": 7.743044989183545e-06,
+            "baseline_vs_candidate": 1.239776611328125e-05
+          },
+          "input_sha256": "a0375c4f5a00043b64ae25f4acbeab421652b97faa2031e58a4a03a49ec227d8"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0012531250000000001,
+              0.001239625,
+              0.001253917,
+              0.0013515410000000002,
+              0.001250625,
+              0.001268959,
+              0.001358292,
+              0.0013028340000000001
+            ],
+            "candidate": [
+              0.000304833,
+              0.000301458,
+              0.00028133300000000004,
+              0.000284416,
+              0.000287917,
+              0.000295708,
+              0.00028420800000000004,
+              0.00028358400000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0012614380000000001,
+            "candidate": 0.0002861665
+          },
+          "paired_speedup": 4.400377987770819,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.9072089344263077e-05,
+            "candidate_sum_vs_margin": 1.037493348121643e-05,
+            "baseline_vs_candidate": 2.47955322265625e-05
+          },
+          "input_sha256": "6196af33c609c014ec06dd808cafde367d90fba1c0a5968dba053228d3735a0e"
+        }
+      }
+    },
+    "stress": {
+      "trees": 500,
+      "leaves": 59829,
+      "max_distinct_features": 8,
+      "paths_by_order": {
+        "1": 557,
+        "2": 22998,
+        "4": 36274
+      },
+      "model_sha256": "150745a7891569691dc30584aa13f50d9deb6636cb3daccb0577ea557a24ba4a",
+      "features": 12,
+      "compile_s": {
+        "baseline": 0.531402959022671,
+        "candidate": 0.5083003339823335
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000246708,
+              0.00024029200000000002,
+              0.00022437500000000002,
+              0.000239,
+              0.00023087500000000001,
+              0.00021175000000000002,
+              0.00021058400000000002,
+              0.00022516700000000002
+            ],
+            "candidate": [
+              0.000210959,
+              0.000249042,
+              0.00021437500000000002,
+              0.00021041700000000002,
+              0.000225958,
+              0.000202208,
+              0.00021437500000000002,
+              0.00021729100000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00022802100000000002,
+            "candidate": 0.00021437500000000002
+          },
+          "paired_speedup": 1.0414467771873093,
+          "candidate_wins": 6,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 7.98981636762619e-06,
+            "candidate_sum_vs_margin": 1.6472768038511276e-06,
+            "baseline_vs_candidate": 4.351139068603516e-06
+          },
+          "input_sha256": "7a1207bb703104f5586c7a1d897eaef21fcba185c53ffa910a690d3d23ce91b5"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000397875,
+              0.0003905,
+              0.00039275000000000003,
+              0.00039733300000000004,
+              0.00038508300000000004,
+              0.000392625,
+              0.000389416,
+              0.00039233400000000004
+            ],
+            "candidate": [
+              0.00021862500000000002,
+              0.000213667,
+              0.00023237500000000002,
+              0.00020950000000000002,
+              0.00023104200000000001,
+              0.000220167,
+              0.00023070800000000001,
+              0.00020741700000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0003924795,
+            "candidate": 0.000219396
+          },
+          "paired_speedup": 1.8016012420199259,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.3604370653629303e-05,
+            "candidate_sum_vs_margin": 1.043686643242836e-05,
+            "baseline_vs_candidate": 2.86102294921875e-05
+          },
+          "input_sha256": "0f37779e39dacc2660ef601e09b18bec6a864164db342546c9b820b5d1545ea8"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.001054917,
+              0.001109542,
+              0.0011278330000000002,
+              0.001156041,
+              0.00109825,
+              0.0010582080000000002,
+              0.001036625,
+              0.0011039160000000001
+            ],
+            "candidate": [
+              0.000386417,
+              0.000334667,
+              0.000373958,
+              0.000317875,
+              0.00034950000000000004,
+              0.000308916,
+              0.000368083,
+              0.00029837500000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.001101083,
+            "candidate": 0.00034208350000000003
+          },
+          "paired_speedup": 3.228853724274927,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.479979932308197e-05,
+            "candidate_sum_vs_margin": 1.678895205259323e-05,
+            "baseline_vs_candidate": 3.361701965332031e-05
+          },
+          "input_sha256": "f95e510bd0c3fc33a29ea97de68f90cfe7fc85ae253a3818db0fa16a1ce7f74d"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.003742833,
+              0.00370525,
+              0.0036996250000000002,
+              0.003712958,
+              0.003731667,
+              0.003726,
+              0.003742917,
+              0.003760167
+            ],
+            "candidate": [
+              0.000733875,
+              0.0007035,
+              0.00080975,
+              0.00070425,
+              0.00082175,
+              0.0006965830000000001,
+              0.0008254170000000001,
+              0.0007244580000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0037288335,
+            "candidate": 0.0007291665
+          },
+          "paired_speedup": 5.145206758260706,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 4.120907397009432e-05,
+            "candidate_sum_vs_margin": 2.959964331239462e-05,
+            "baseline_vs_candidate": 4.100799560546875e-05
+          },
+          "input_sha256": "a0375c4f5a00043b64ae25f4acbeab421652b97faa2031e58a4a03a49ec227d8"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.028115458000000003,
+              0.028015042,
+              0.0282775,
+              0.028408959,
+              0.028427666,
+              0.028498667000000002,
+              0.028612250000000002,
+              0.028408959
+            ],
+            "candidate": [
+              0.0044617500000000004,
+              0.0045039170000000005,
+              0.004479416,
+              0.004473417,
+              0.0046075000000000005,
+              0.004610167,
+              0.004781292,
+              0.004773250000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.028408959,
+            "candidate": 0.0045557085
+          },
+          "paired_speedup": 6.2009250424707645,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 6.60894438624382e-05,
+            "candidate_sum_vs_margin": 4.458427429199219e-05,
+            "baseline_vs_candidate": 7.677078247070312e-05
+          },
+          "input_sha256": "6196af33c609c014ec06dd808cafde367d90fba1c0a5968dba053228d3735a0e"
+        }
+      }
+    },
+    "wide": {
+      "trees": 400,
+      "leaves": 23490,
+      "max_distinct_features": 6,
+      "paths_by_order": {
+        "1": 8,
+        "2": 1252,
+        "4": 22230
+      },
+      "model_sha256": "af4224569d99abc7233ec951618af8acb6182a53b932ea62f0903fa77e34ffed",
+      "features": 256,
+      "compile_s": {
+        "baseline": 0.17869604198494926,
+        "candidate": 0.1854493329883553
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00019975,
+              0.000197125,
+              0.00018225,
+              0.00018495800000000001,
+              0.00019133300000000002,
+              0.000182167,
+              0.00017333300000000002,
+              0.000181917
+            ],
+            "candidate": [
+              0.000161542,
+              0.000161375,
+              0.000152041,
+              0.000158667,
+              0.00015479100000000002,
+              0.000158834,
+              0.000151917,
+              0.000150709
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00018360400000000003,
+            "candidate": 0.000156729
+          },
+          "paired_speedup": 1.2028821939974432,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.9654034986160696e-06,
+            "candidate_sum_vs_margin": 1.2500031516538002e-06,
+            "baseline_vs_candidate": 1.7881393432617188e-06
+          },
+          "input_sha256": "d356fa0cfb555f8d47e3940e718611523c3978a1a64980990b0582388fee2900"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000250791,
+              0.00025508400000000004,
+              0.000260791,
+              0.00025725,
+              0.00024991600000000004,
+              0.000261375,
+              0.00023812500000000003,
+              0.00029375
+            ],
+            "candidate": [
+              0.000170709,
+              0.00015625,
+              0.000164833,
+              0.00015962500000000002,
+              0.000156167,
+              0.000161666,
+              0.000162792,
+              0.000166042
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000256167,
+            "candidate": 0.000162229
+          },
+          "paired_speedup": 1.605951074632928,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 9.326761755801272e-06,
+            "candidate_sum_vs_margin": 4.2235060391249135e-06,
+            "baseline_vs_candidate": 4.649162292480469e-06
+          },
+          "input_sha256": "05ee1e9099b3127d086eaf8cf7229f5750d1baed96321131940f4e62fc089fea"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0009007090000000001,
+              0.0009555000000000001,
+              0.0008997920000000001,
+              0.000891583,
+              0.000901292,
+              0.000945375,
+              0.0009441250000000001,
+              0.00090925
+            ],
+            "candidate": [
+              0.000300708,
+              0.000220833,
+              0.000215125,
+              0.00021087500000000002,
+              0.00022400000000000002,
+              0.00022312500000000002,
+              0.00022525000000000003,
+              0.000221334
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000905271,
+            "candidate": 0.0002222295
+          },
+          "paired_speedup": 4.187050619074551,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.1301650829409482e-05,
+            "candidate_sum_vs_margin": 4.896641826235282e-06,
+            "baseline_vs_candidate": 6.9141387939453125e-06
+          },
+          "input_sha256": "1a2a0f172f1d999b761e4f999320516eb98ec80c39405fd0b7bc72162fe94c24"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0030005,
+              0.002935041,
+              0.003109833,
+              0.002954167,
+              0.003113666,
+              0.002883459,
+              0.003085333,
+              0.0028914580000000004
+            ],
+            "candidate": [
+              0.00039425,
+              0.000373375,
+              0.000363167,
+              0.000379167,
+              0.00036095800000000004,
+              0.0003685,
+              0.00035891600000000003,
+              0.00035995900000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0029773335,
+            "candidate": 0.00036583350000000004
+          },
+          "paired_speedup": 7.9467911281712365,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.251544108527014e-05,
+            "candidate_sum_vs_margin": 7.411943443003111e-06,
+            "baseline_vs_candidate": 7.3909759521484375e-06
+          },
+          "input_sha256": "8f197a1f5574c8d58a9bd905d9e89775b3dc6c77f57ab24a48a4fd6ea5cda6be"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.022663000000000003,
+              0.022787125000000002,
+              0.0225025,
+              0.022737542000000003,
+              0.023022959000000003,
+              0.022746125000000002,
+              0.022887334000000002,
+              0.022790542
+            ],
+            "candidate": [
+              0.001944041,
+              0.0019245000000000002,
+              0.0018465410000000002,
+              0.001933208,
+              0.0018754590000000001,
+              0.0020752080000000003,
+              0.0019081670000000001,
+              0.002049958
+            ]
+          },
+          "median_s": {
+            "baseline": 0.022766625000000002,
+            "candidate": 0.0019288540000000002
+          },
+          "paired_speedup": 11.801051528968472,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.4093584468355402e-05,
+            "candidate_sum_vs_margin": 8.453894224658143e-06,
+            "baseline_vs_candidate": 9.775161743164062e-06
+          },
+          "input_sha256": "a97ce0766c2dc4dc6d27983aa217ac515aafc7ffc6dcebd0c45a2522d15348c7"
+        }
+      }
+    },
+    "multiclass": {
+      "trees": 1200,
+      "leaves": 56975,
+      "max_distinct_features": 6,
+      "paths_by_order": {
+        "1": 48,
+        "2": 4320,
+        "4": 52607
+      },
+      "model_sha256": "3d54944acf5d507307365fd734dd8d004f28854bc985fe5b4477ba9fb9953880",
+      "features": 32,
+      "compile_s": {
+        "baseline": 0.4228038330329582,
+        "candidate": 0.46978895796928555
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000228,
+              0.00024212500000000002,
+              0.00019808300000000002,
+              0.00022316700000000003,
+              0.000184,
+              0.00023616700000000002,
+              0.000195083,
+              0.00022554200000000002
+            ],
+            "candidate": [
+              0.00017320900000000001,
+              0.00016150000000000002,
+              0.00016891600000000002,
+              0.000162,
+              0.00015000000000000001,
+              0.000174291,
+              0.000149875,
+              0.000157708
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00022435450000000002,
+            "candidate": 0.00016175
+          },
+          "paired_speedup": 1.3356721454122398,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 4.367204383015633e-06,
+            "candidate_sum_vs_margin": 1.3550743460655212e-06,
+            "baseline_vs_candidate": 3.5762786865234375e-06
+          },
+          "input_sha256": "ecf60f87c4a82dc1b78e94b75ca07e40f587bac9e8a4b515d11dbcc1529863e9"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000370083,
+              0.000340792,
+              0.000389416,
+              0.00033895800000000004,
+              0.000323541,
+              0.00033233400000000005,
+              0.00035125,
+              0.000332542
+            ],
+            "candidate": [
+              0.000182833,
+              0.000185083,
+              0.000184458,
+              0.0001855,
+              0.000170375,
+              0.000180375,
+              0.00018420800000000002,
+              0.00017266700000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000339875,
+            "candidate": 0.0001835205
+          },
+          "paired_speedup": 1.902902630883497,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 6.094691343605518e-06,
+            "candidate_sum_vs_margin": 3.063119947910309e-06,
+            "baseline_vs_candidate": 7.867813110351562e-06
+          },
+          "input_sha256": "4dad604984ba127402e835bd2ab6c3434f28969b4c67170bfa2cd41c64ff6ed3"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0015768330000000001,
+              0.001534917,
+              0.0016007080000000002,
+              0.0015314170000000002,
+              0.001615791,
+              0.00155925,
+              0.0014699580000000002,
+              0.001546417
+            ],
+            "candidate": [
+              0.000311792,
+              0.000343417,
+              0.000292833,
+              0.00028954100000000004,
+              0.000301375,
+              0.00027712500000000003,
+              0.000310916,
+              0.00028075
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0015528335000000002,
+            "candidate": 0.00029710399999999997
+          },
+          "paired_speedup": 5.3252583031793295,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 8.118106052279472e-06,
+            "candidate_sum_vs_margin": 3.929657395929098e-06,
+            "baseline_vs_candidate": 8.58306884765625e-06
+          },
+          "input_sha256": "cf04ae08e5d4d903078bcea676a8c76e0e93550823386d48b47b02f5cc8c0354"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.005532292,
+              0.005528833,
+              0.005637166000000001,
+              0.005605917,
+              0.005677792,
+              0.005572083,
+              0.0055585420000000005,
+              0.005507625
+            ],
+            "candidate": [
+              0.000689542,
+              0.0006107080000000001,
+              0.0006025000000000001,
+              0.000609459,
+              0.00068225,
+              0.0006005,
+              0.000587583,
+              0.0005944580000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.005565312500000001,
+            "candidate": 0.0006059795
+          },
+          "paired_speedup": 9.231568939904157,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.0218704119324684e-05,
+            "candidate_sum_vs_margin": 3.6954879760742188e-06,
+            "baseline_vs_candidate": 8.344650268554688e-06
+          },
+          "input_sha256": "00131fb5904931e1a80a411a459c9bac1f54b8efbd0eba590007899c49c56bca"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.04299675,
+              0.04346375,
+              0.043677875000000005,
+              0.043545166,
+              0.043786583000000004,
+              0.043819083,
+              0.043666500000000004,
+              0.043379375000000005
+            ],
+            "candidate": [
+              0.003867833,
+              0.003695625,
+              0.003859542,
+              0.003754583,
+              0.003892042,
+              0.003881292,
+              0.0037595410000000004,
+              0.0037915
+            ]
+          },
+          "median_s": {
+            "baseline": 0.043605833000000004,
+            "candidate": 0.003825521
+          },
+          "paired_speedup": 11.379035815710097,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.0807998478412628e-05,
+            "candidate_sum_vs_margin": 5.610985681414604e-06,
+            "baseline_vs_candidate": 8.821487426757812e-06
+          },
+          "input_sha256": "23dca7df5585cbf56152f0765acc587e9cd77871600f413aeb48377dd592ca34"
+        }
+      }
+    },
+    "deep": {
+      "trees": 50,
+      "leaves": 72532,
+      "max_distinct_features": 12,
+      "paths_by_order": {
+        "2": 23,
+        "4": 24101,
+        "8": 48408
+      },
+      "model_sha256": "995a8b938304cbede8851bb8591a2d51fdfe31cf589114388ebc8194e7f72814",
+      "features": 32,
+      "compile_s": {
+        "baseline": 0.8482087080483325,
+        "candidate": 0.8444556249887682
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000301458,
+              0.000287125,
+              0.000301375,
+              0.00028945800000000003,
+              0.000329167,
+              0.000295292,
+              0.000285917,
+              0.000282584
+            ],
+            "candidate": [
+              0.00025916700000000003,
+              0.000238625,
+              0.000278167,
+              0.00022454200000000002,
+              0.000246,
+              0.00024391600000000003,
+              0.000238167,
+              0.000221458
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000292375,
+            "candidate": 0.00024127050000000003
+          },
+          "paired_speedup": 1.2069388313408411,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 4.125991836190224e-06,
+            "candidate_sum_vs_margin": 8.978822734206915e-07,
+            "baseline_vs_candidate": 4.291534423828125e-06
+          },
+          "input_sha256": "ecf60f87c4a82dc1b78e94b75ca07e40f587bac9e8a4b515d11dbcc1529863e9"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000728875,
+              0.00074775,
+              0.0007357920000000001,
+              0.000755792,
+              0.0007244580000000001,
+              0.000734541,
+              0.000738417,
+              0.000709458
+            ],
+            "candidate": [
+              0.000323666,
+              0.00022608300000000002,
+              0.00023941600000000003,
+              0.000238375,
+              0.000237292,
+              0.000234667,
+              0.000263375,
+              0.000225125
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0007351665,
+            "candidate": 0.00023783350000000002
+          },
+          "paired_speedup": 3.1017100855748168,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.4666176866739988e-05,
+            "candidate_sum_vs_margin": 3.4942931961268187e-06,
+            "baseline_vs_candidate": 1.1920928955078125e-05
+          },
+          "input_sha256": "4dad604984ba127402e835bd2ab6c3434f28969b4c67170bfa2cd41c64ff6ed3"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.003954542,
+              0.003911417,
+              0.0039726660000000006,
+              0.0039076250000000005,
+              0.003944166,
+              0.0039920830000000004,
+              0.0039562500000000006,
+              0.003961667
+            ],
+            "candidate": [
+              0.0006777910000000001,
+              0.00058325,
+              0.000587416,
+              0.0006255420000000001,
+              0.0005600840000000001,
+              0.000530917,
+              0.000585833,
+              0.0005608750000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.003955396,
+            "candidate": 0.0005845415
+          },
+          "paired_speedup": 6.7580780252694845,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.1365853172028437e-05,
+            "candidate_sum_vs_margin": 6.005517207086086e-06,
+            "baseline_vs_candidate": 1.633167266845703e-05
+          },
+          "input_sha256": "cf04ae08e5d4d903078bcea676a8c76e0e93550823386d48b47b02f5cc8c0354"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.015261042,
+              0.015156083,
+              0.015101167,
+              0.015265916000000001,
+              0.015174709000000002,
+              0.015077709000000002,
+              0.015208291,
+              0.015299916
+            ],
+            "candidate": [
+              0.0016800410000000002,
+              0.0017302090000000001,
+              0.0017296660000000001,
+              0.001705209,
+              0.001681916,
+              0.001662625,
+              0.0017956670000000001,
+              0.001716583
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0151915,
+            "candidate": 0.001710896
+          },
+          "paired_speedup": 8.932762922415138,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.5123648811131716e-05,
+            "candidate_sum_vs_margin": 7.269738489412703e-06,
+            "baseline_vs_candidate": 1.5974044799804688e-05
+          },
+          "input_sha256": "00131fb5904931e1a80a411a459c9bac1f54b8efbd0eba590007899c49c56bca"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.11935158300000001,
+              0.11843054200000001,
+              0.11930025000000001,
+              0.11909058300000001,
+              0.11852491600000001,
+              0.119231084,
+              0.11888512500000001,
+              0.11843787500000001
+            ],
+            "candidate": [
+              0.011262333000000001,
+              0.011252542,
+              0.011285625,
+              0.011173333,
+              0.011195917000000001,
+              0.011329084000000001,
+              0.011368416000000001,
+              0.011236417
+            ]
+          },
+          "median_s": {
+            "baseline": 0.118987854,
+            "candidate": 0.011257437500000002
+          },
+          "paired_speedup": 10.555764690496837,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.0040653655305505e-05,
+            "candidate_sum_vs_margin": 7.235095836222172e-06,
+            "baseline_vs_candidate": 2.2172927856445312e-05
+          },
+          "input_sha256": "23dca7df5585cbf56152f0765acc587e9cd77871600f413aeb48377dd592ca34"
+        }
+      }
+    },
+    "depth24": {
+      "trees": 16,
+      "leaves": 22032,
+      "max_distinct_features": 24,
+      "paths_by_order": {
+        "2": 22,
+        "4": 1712,
+        "8": 15622,
+        "16": 4676
+      },
+      "model_sha256": "7123ea9b870774a816069d1d5b56061e2ddd289b5048865239ed455142a58fab",
+      "features": 64,
+      "compile_s": {
+        "baseline": 0.2838201249833219,
+        "candidate": 0.3121997920097783
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000231167,
+              0.000233042,
+              0.000218833,
+              0.000235834,
+              0.00021220800000000003,
+              0.000248792,
+              0.00019604100000000002,
+              0.00022004200000000002
+            ],
+            "candidate": [
+              0.00021987500000000002,
+              0.00020354200000000002,
+              0.00020475000000000002,
+              0.0002065,
+              0.00020645800000000002,
+              0.000198917,
+              0.00019583300000000002,
+              0.00020562500000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00022560450000000003,
+            "candidate": 0.00020518750000000002
+          },
+          "paired_speedup": 1.0694472553451275,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 4.85644704895094e-07,
+            "candidate_sum_vs_margin": 3.2538991945330054e-08,
+            "baseline_vs_candidate": 6.556510925292969e-07
+          },
+          "input_sha256": "95917f646f5a8ccdaf26a81e1fac09aa2f64cef96a1aab99c5b45382eb498fa3"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000517042,
+              0.000512792,
+              0.000517,
+              0.000536,
+              0.000540042,
+              0.000536708,
+              0.0005479580000000001,
+              0.00053925
+            ],
+            "candidate": [
+              0.00022383300000000002,
+              0.000206791,
+              0.00023491700000000001,
+              0.000213166,
+              0.000218125,
+              0.000221584,
+              0.00023320800000000002,
+              0.000212584
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000536354,
+            "candidate": 0.00021985450000000002
+          },
+          "paired_speedup": 2.4489898211181136,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 6.643276719842106e-07,
+            "candidate_sum_vs_margin": 1.1775409802794456e-07,
+            "baseline_vs_candidate": 6.556510925292969e-07
+          },
+          "input_sha256": "248c3ebd62f18c6848913f4e39fb313c3590fc0369b645fa9277fec9b4e69baf"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0030940000000000004,
+              0.0031599590000000004,
+              0.003233,
+              0.003153917,
+              0.0032834170000000003,
+              0.0032197920000000004,
+              0.0031508340000000004,
+              0.0031902500000000004
+            ],
+            "candidate": [
+              0.000566875,
+              0.0005395,
+              0.0005674160000000001,
+              0.000570042,
+              0.0005815,
+              0.00055075,
+              0.000577709,
+              0.0005339580000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0031751045000000004,
+            "candidate": 0.0005671455
+          },
+          "paired_speedup": 5.67211027271679,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.7000420484691858e-06,
+            "candidate_sum_vs_margin": 2.957895048893988e-07,
+            "baseline_vs_candidate": 1.7583370208740234e-06
+          },
+          "input_sha256": "5ad9994745d8399cca651fd91001e676d7c13754421b9265d82ba809e0ae8eb7"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.011969583,
+              0.011989792,
+              0.012026625,
+              0.012036334000000001,
+              0.012136041,
+              0.011836542,
+              0.011887208000000002,
+              0.011980042000000002
+            ],
+            "candidate": [
+              0.001453208,
+              0.0015,
+              0.00166825,
+              0.0015738750000000002,
+              0.0014992500000000001,
+              0.001531625,
+              0.001441875,
+              0.001530625
+            ]
+          },
+          "median_s": {
+            "baseline": 0.011984917000000001,
+            "candidate": 0.0015153125000000002
+          },
+          "paired_speedup": 7.910045107935212,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.5882909540086985e-06,
+            "candidate_sum_vs_margin": 8.678148333274294e-07,
+            "baseline_vs_candidate": 2.294778823852539e-06
+          },
+          "input_sha256": "cf5d12a6a8f1fcae52d5059ea2cdaffde8596c472da1c41d5bd4e4a9e5433760"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.093585916,
+              0.093505084,
+              0.09330158300000001,
+              0.092808625,
+              0.09367450000000001,
+              0.09315695900000001,
+              0.09317095900000001,
+              0.09302362500000001
+            ],
+            "candidate": [
+              0.00886575,
+              0.008731416,
+              0.008498458,
+              0.008661167,
+              0.008564083,
+              0.008476375000000001,
+              0.008620333,
+              0.008675625000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.09323627100000001,
+            "candidate": 0.00864075
+          },
+          "paired_speedup": 10.76534516703518,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.032258635153994e-06,
+            "candidate_sum_vs_margin": 6.826480785093736e-07,
+            "baseline_vs_candidate": 2.115964889526367e-06
+          },
+          "input_sha256": "11245f4efeee396e580bdabc3cb11cb001acd9f5b6eaa8b5f39f941a34360e48"
+        }
+      }
+    },
+    "adult-med": {
+      "trees": 100,
+      "leaves": 12444,
+      "max_distinct_features": 8,
+      "paths_by_order": {
+        "1": 7,
+        "2": 955,
+        "4": 11482
+      },
+      "model_sha256": "40e55cc67f3500b3396045654268157740e562babec1e224eb31326782361193",
+      "features": 14,
+      "compile_s": {
+        "baseline": 0.08765770896570757,
+        "candidate": 0.11527162499260157
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0002,
+              0.00018358300000000002,
+              0.000178709,
+              0.000196875,
+              0.000174291,
+              0.000203166,
+              0.000165625,
+              0.00018800000000000002
+            ],
+            "candidate": [
+              0.00017441600000000002,
+              0.00017454200000000002,
+              0.000163708,
+              0.000173875,
+              0.000175875,
+              0.000169917,
+              0.00016591700000000002,
+              0.000173584
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00018579150000000002,
+            "candidate": 0.00017372950000000002
+          },
+          "paired_speedup": 1.08734089599308,
+          "candidate_wins": 6,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.1747982827946544e-06,
+            "candidate_sum_vs_margin": 4.1781459003686905e-07,
+            "baseline_vs_candidate": 1.9669532775878906e-06
+          },
+          "input_sha256": "b1e812bbc5c06a1695a64c0eb7125c0b5c034625ca34df295ede230aa4cadb4a"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00022825000000000002,
+              0.000229792,
+              0.00023566600000000002,
+              0.0002635,
+              0.00022229200000000002,
+              0.00022462500000000003,
+              0.00024225,
+              0.000226791
+            ],
+            "candidate": [
+              0.00016554200000000002,
+              0.000170208,
+              0.000158708,
+              0.00017875,
+              0.000165541,
+              0.000168917,
+              0.000171709,
+              0.00016241700000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00022902100000000002,
+            "candidate": 0.00016722950000000003
+          },
+          "paired_speedup": 1.3875771531522367,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.0381823813077062e-05,
+            "candidate_sum_vs_margin": 2.3740831238683313e-06,
+            "baseline_vs_candidate": 1.1920928955078125e-05
+          },
+          "input_sha256": "db8da918623bdeefa09ba09230be5c8eed58f0bbfd17ef73d261a505154d47a9"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00042004200000000003,
+              0.00042337500000000003,
+              0.000417917,
+              0.00042912500000000004,
+              0.00042225000000000005,
+              0.000418333,
+              0.00041279200000000004,
+              0.00042379200000000004
+            ],
+            "candidate": [
+              0.00018504100000000002,
+              0.000181458,
+              0.00018187500000000002,
+              0.000178125,
+              0.000178208,
+              0.000229833,
+              0.00018204200000000002,
+              0.000186958
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00042114600000000006,
+            "candidate": 0.00018195850000000003
+          },
+          "paired_speedup": 2.283909823525504,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 8.787494152784348e-06,
+            "candidate_sum_vs_margin": 2.3093452909961343e-06,
+            "baseline_vs_candidate": 1.0251998901367188e-05
+          },
+          "input_sha256": "6e14804cf3df5f08162c791a5a7055d6b2fc8d85c71aca0a74ffe6c234603b69"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0011158750000000001,
+              0.0010957920000000002,
+              0.0010686250000000001,
+              0.001052,
+              0.001083083,
+              0.001107708,
+              0.0011282500000000001,
+              0.001113292
+            ],
+            "candidate": [
+              0.00030862500000000003,
+              0.00028983400000000004,
+              0.000301709,
+              0.000295875,
+              0.00030820800000000003,
+              0.000292917,
+              0.00029308400000000004,
+              0.000288833
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00110175,
+            "candidate": 0.0002944795
+          },
+          "paired_speedup": 3.6981955604575854,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.8076098058372736e-05,
+            "candidate_sum_vs_margin": 2.1288578864187002e-06,
+            "baseline_vs_candidate": 2.0265579223632812e-05
+          },
+          "input_sha256": "4dc07ced09a9e6a9e9b171db3f1b3e276aa278b289f62617f695452d1d0649d0"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.007328542,
+              0.007456917,
+              0.007448541,
+              0.007384542000000001,
+              0.007429834000000001,
+              0.007382083,
+              0.0073953330000000005,
+              0.0073836660000000005
+            ],
+            "candidate": [
+              0.001152583,
+              0.0010507910000000001,
+              0.001069625,
+              0.001152875,
+              0.001137083,
+              0.001137667,
+              0.0010571670000000001,
+              0.001145334
+            ]
+          },
+          "median_s": {
+            "baseline": 0.007389937500000001,
+            "candidate": 0.001137375
+          },
+          "paired_speedup": 6.51145410944342,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.1921896152198315e-05,
+            "candidate_sum_vs_margin": 2.9229704523459077e-06,
+            "baseline_vs_candidate": 3.218650817871094e-05
+          },
+          "input_sha256": "6e39f7689b26e14e28fc8b9b83fd715aa714eab87df6c90ba38b1a33b6a468ea"
+        }
+      }
+    },
+    "cal_housing-med": {
+      "trees": 100,
+      "leaves": 21898,
+      "max_distinct_features": 7,
+      "paths_by_order": {
+        "1": 7,
+        "2": 6452,
+        "4": 15439
+      },
+      "model_sha256": "22b63ffacd51e356c4f7c0c290893a468594157c5e6a11ce87b6af35d5e5c8ac",
+      "features": 8,
+      "compile_s": {
+        "baseline": 0.17842399998335168,
+        "candidate": 0.1889573329826817
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00020854100000000002,
+              0.000194667,
+              0.00018437500000000002,
+              0.000209,
+              0.00016625,
+              0.000191625,
+              0.000166708,
+              0.000190208
+            ],
+            "candidate": [
+              0.00017900000000000001,
+              0.00018525,
+              0.00018545900000000001,
+              0.00020995800000000003,
+              0.00018995900000000002,
+              0.00017825000000000002,
+              0.000174833,
+              0.000176541
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00019091650000000002,
+            "candidate": 0.000182125
+          },
+          "paired_speedup": 1.023135595385898,
+          "candidate_wins": 4,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.495013177394867e-06,
+            "candidate_sum_vs_margin": 3.702007234096527e-07,
+            "baseline_vs_candidate": 2.384185791015625e-06
+          },
+          "input_sha256": "db9f1226bbd14a0f3d3fb7e8ee69906d0e6fb2d8b5a06184ab9fcee2b13d2126"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000308125,
+              0.000315791,
+              0.00032095800000000004,
+              0.000313625,
+              0.000323583,
+              0.00030925,
+              0.00031625,
+              0.00032
+            ],
+            "candidate": [
+              0.00018133300000000002,
+              0.00017075,
+              0.00017420800000000002,
+              0.00017254100000000001,
+              0.000180125,
+              0.00017633400000000002,
+              0.000180208,
+              0.000173
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00031602050000000003,
+            "candidate": 0.000175271
+          },
+          "paired_speedup": 1.807059860637736,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.997236490249634e-06,
+            "candidate_sum_vs_margin": 2.061016857624054e-06,
+            "baseline_vs_candidate": 2.86102294921875e-06
+          },
+          "input_sha256": "4589a6dd34d36a190a58b952264017d218227043867b02aa71950447cf4020a4"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000576791,
+              0.000574416,
+              0.000581667,
+              0.000579291,
+              0.000630625,
+              0.0006187920000000001,
+              0.0005839160000000001,
+              0.00058425
+            ],
+            "candidate": [
+              0.00021125,
+              0.00019766600000000001,
+              0.000213042,
+              0.00021075,
+              0.000210208,
+              0.00020862500000000002,
+              0.000280584,
+              0.00019508400000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0005827915,
+            "candidate": 0.00021047900000000002
+          },
+          "paired_speedup": 2.827352340676909,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 8.034752681851387e-06,
+            "candidate_sum_vs_margin": 2.400018274784088e-06,
+            "baseline_vs_candidate": 9.417533874511719e-06
+          },
+          "input_sha256": "4eaa132b2c39663b28e09368e5a18b5e68607c513dacb548f071c78b4a841eb3"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0016347500000000001,
+              0.001623125,
+              0.0015792500000000001,
+              0.0015733750000000001,
+              0.001652,
+              0.0016341250000000002,
+              0.0016507910000000002,
+              0.001561583
+            ],
+            "candidate": [
+              0.000363834,
+              0.00043583300000000005,
+              0.000360292,
+              0.000331833,
+              0.000370875,
+              0.00033141700000000003,
+              0.000381584,
+              0.00033529100000000004
+            ]
+          },
+          "median_s": {
+            "baseline": 0.001628625,
+            "candidate": 0.00036206300000000003
+          },
+          "paired_speedup": 4.47372573153104,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.1342926882207394e-05,
+            "candidate_sum_vs_margin": 3.017950803041458e-06,
+            "baseline_vs_candidate": 1.2159347534179688e-05
+          },
+          "input_sha256": "b52635a4bbc3c28ddfeaa0da541ec1b57b8dd4943df6327704bef149e07cd2e7"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.011311209000000001,
+              0.011344959,
+              0.011373667,
+              0.011373250000000001,
+              0.011340208000000001,
+              0.011191208000000001,
+              0.011195125,
+              0.01122525
+            ],
+            "candidate": [
+              0.00162925,
+              0.0016170000000000002,
+              0.0017075,
+              0.001739583,
+              0.001733542,
+              0.0016389170000000002,
+              0.0016895830000000001,
+              0.001572084
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0113257085,
+            "candidate": 0.0016642500000000001
+          },
+          "paired_speedup": 6.744711066950149,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.4735618606209755e-05,
+            "candidate_sum_vs_margin": 3.4142285585403442e-06,
+            "baseline_vs_candidate": 1.4424324035644531e-05
+          },
+          "input_sha256": "7661b9cb51b025cc158a066628331b6c02d26c0271c0b4221bdadef24e4eb52c"
+        }
+      }
+    },
+    "covtype-med": {
+      "trees": 700,
+      "leaves": 81898,
+      "max_distinct_features": 8,
+      "paths_by_order": {
+        "1": 892,
+        "2": 12534,
+        "4": 68472
+      },
+      "model_sha256": "76d3cdfec8c3b12234ac0eb8ac3b6b9607704d418b9844b9a5a0b4cb48339283",
+      "features": 54,
+      "compile_s": {
+        "baseline": 0.7408032090170309,
+        "candidate": 0.740450541023165
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000231417,
+              0.000227375,
+              0.00020800000000000001,
+              0.000208416,
+              0.00020608400000000001,
+              0.000228125,
+              0.00019537500000000002,
+              0.000197583
+            ],
+            "candidate": [
+              0.000201542,
+              0.00019787500000000003,
+              0.00018958400000000002,
+              0.00018704100000000001,
+              0.00019170800000000002,
+              0.000195209,
+              0.000175417,
+              0.000182084
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000208208,
+            "candidate": 0.00019064600000000002
+          },
+          "paired_speedup": 1.114027181249356,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 6.308433512458578e-06,
+            "candidate_sum_vs_margin": 6.957789082662202e-07,
+            "baseline_vs_candidate": 6.198883056640625e-06
+          },
+          "input_sha256": "70ad1ec21a077a8a7f65980a0195fdc1c2f105888dabe0aa764ec0d10b81f81f"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00041654100000000004,
+              0.00042508400000000005,
+              0.000422,
+              0.00041891700000000004,
+              0.000430583,
+              0.00041495800000000005,
+              0.00042295900000000004,
+              0.000407959
+            ],
+            "candidate": [
+              0.000218292,
+              0.00020850000000000003,
+              0.000220666,
+              0.000208666,
+              0.00022370900000000002,
+              0.00022087500000000002,
+              0.00021829100000000001,
+              0.000223875
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0004204585,
+            "candidate": 0.00021947900000000002
+          },
+          "paired_speedup": 1.9185692357717945,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.066942397505045e-05,
+            "candidate_sum_vs_margin": 1.6077365216915496e-06,
+            "baseline_vs_candidate": 2.0623207092285156e-05
+          },
+          "input_sha256": "c581b321960a477b0401139150c06bd4fee7b2ad9d1f50b349a55233c5e283c1"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0020380000000000003,
+              0.002037166,
+              0.0019901660000000002,
+              0.002085834,
+              0.002111125,
+              0.001986458,
+              0.0020947080000000002,
+              0.0020825
+            ],
+            "candidate": [
+              0.00041333300000000005,
+              0.000386417,
+              0.00041037500000000004,
+              0.00040345800000000004,
+              0.00041208300000000005,
+              0.000378375,
+              0.000431083,
+              0.00036087500000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0020602500000000004,
+            "candidate": 0.00040691650000000007
+          },
+          "paired_speedup": 5.146474511657265,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.0043105905642733e-05,
+            "candidate_sum_vs_margin": 1.9018533734538323e-06,
+            "baseline_vs_candidate": 2.0503997802734375e-05
+          },
+          "input_sha256": "ce55253406c49e0455a361978721df0b7eb7529bffc6b4bfdd89f767002438c3"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.007574667,
+              0.007604541,
+              0.007652417000000001,
+              0.0074933330000000005,
+              0.0077319170000000005,
+              0.007624833,
+              0.007706500000000001,
+              0.007655500000000001
+            ],
+            "candidate": [
+              0.000941167,
+              0.00100975,
+              0.0009995,
+              0.0009892920000000001,
+              0.000969083,
+              0.001025042,
+              0.000997333,
+              0.000980667
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0076386250000000004,
+            "candidate": 0.0009933125
+          },
+          "paired_speedup": 7.691676660062091,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.397749267402105e-05,
+            "candidate_sum_vs_margin": 2.5794156499614473e-06,
+            "baseline_vs_candidate": 2.467632293701172e-05
+          },
+          "input_sha256": "6a4e5c1a53c09d4328b033f383eeb4973810db78de6ca0fcf0d77eb5aebf3120"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.060415875,
+              0.060582959000000006,
+              0.06031320800000001,
+              0.060125042000000004,
+              0.060052125000000005,
+              0.060330166000000005,
+              0.060802666000000005,
+              0.060712375000000006
+            ],
+            "candidate": [
+              0.006395625,
+              0.0062388750000000005,
+              0.006201125,
+              0.006249167000000001,
+              0.006180916000000001,
+              0.0063863750000000006,
+              0.006396209000000001,
+              0.006341
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0603730205,
+            "candidate": 0.0062950835000000005
+          },
+          "paired_speedup": 9.597931622528511,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.6792204153025523e-05,
+            "candidate_sum_vs_margin": 2.6104571588803083e-06,
+            "baseline_vs_candidate": 2.658367156982422e-05
+          },
+          "input_sha256": "e68ebdd1e4c6659d1a9fa076970e63f0c9547b1128afc6ad9c9a8af230d5cefc"
+        }
+      }
+    },
+    "fashion_mnist-med": {
+      "trees": 1000,
+      "leaves": 125609,
+      "max_distinct_features": 8,
+      "paths_by_order": {
+        "2": 1469,
+        "4": 124140
+      },
+      "model_sha256": "f7bf1469f41247a2260cf5d2b4180c47a35ec287eea7ac6aded9272fcea0cf84",
+      "features": 784,
+      "compile_s": {
+        "baseline": 1.2216343330219388,
+        "candidate": 1.1842627080040984
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000242667,
+              0.000228583,
+              0.000227583,
+              0.00021925000000000002,
+              0.000229,
+              0.000234292,
+              0.00025125,
+              0.000213875
+            ],
+            "candidate": [
+              0.000273667,
+              0.00024004100000000003,
+              0.000240542,
+              0.00023208400000000002,
+              0.00024700000000000004,
+              0.000250083,
+              0.00024391700000000002,
+              0.00024650000000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0002287915,
+            "candidate": 0.0002452085
+          },
+          "paired_speedup": 0.9407790100010713,
+          "candidate_wins": 1,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.6158397271890408e-06,
+            "candidate_sum_vs_margin": 2.8685488473456644e-07,
+            "baseline_vs_candidate": 3.6954879760742188e-06
+          },
+          "input_sha256": "752b9b5c41d40a77a731c7a13c5ba0b80dc751d43867b5eed3639758daa35e96"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.001043417,
+              0.001064292,
+              0.0010775420000000001,
+              0.0010523330000000001,
+              0.001108167,
+              0.0010643340000000001,
+              0.00109175,
+              0.0010565000000000001
+            ],
+            "candidate": [
+              0.00030741700000000004,
+              0.00037200000000000004,
+              0.00030670800000000005,
+              0.000322792,
+              0.00028545800000000004,
+              0.00030045900000000005,
+              0.00028616700000000004,
+              0.00029845800000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.001064313,
+            "candidate": 0.0003035835
+          },
+          "paired_speedup": 3.5265559715254287,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 6.672278203723181e-06,
+            "candidate_sum_vs_margin": 7.34401083946068e-07,
+            "baseline_vs_candidate": 6.854534149169922e-06
+          },
+          "input_sha256": "9f20c4efe9493be38f8acaa9cc29c9cc9e8db1a252875232c1082a04d671f742"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.007580166,
+              0.007565083,
+              0.0074215,
+              0.007444208000000001,
+              0.007567292000000001,
+              0.007352208000000001,
+              0.0074851250000000005,
+              0.007557500000000001
+            ],
+            "candidate": [
+              0.0016552910000000001,
+              0.000827792,
+              0.000769625,
+              0.0007792910000000001,
+              0.0008035830000000001,
+              0.000789084,
+              0.000705917,
+              0.000816917
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0075213125,
+            "candidate": 0.0007963335
+          },
+          "paired_speedup": 9.36716737578435,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 8.286379923561071e-06,
+            "candidate_sum_vs_margin": 6.959429725839072e-07,
+            "baseline_vs_candidate": 8.463859558105469e-06
+          },
+          "input_sha256": "5b043dd7447661421c5cd3e73c29d2529637354bc14f91f4a2b579932fe3010f"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.029540084,
+              0.029555125,
+              0.029705417,
+              0.029610833000000003,
+              0.029747584,
+              0.029620833000000003,
+              0.029606292000000003,
+              0.029628417
+            ],
+            "candidate": [
+              0.002143458,
+              0.0020762090000000003,
+              0.0023117090000000003,
+              0.0023450000000000003,
+              0.002295875,
+              0.0023175410000000002,
+              0.0022396250000000003,
+              0.0023645420000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.029615833,
+            "candidate": 0.0023037920000000003
+          },
+          "paired_speedup": 12.903475668095979,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.0781360174405563e-05,
+            "candidate_sum_vs_margin": 7.793373413278459e-07,
+            "baseline_vs_candidate": 1.0609626770019531e-05
+          },
+          "input_sha256": "6dd012529f9d5eac05b6f34fcc665541f72c851adcfbddfd08dc50203c837141"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.235986416,
+              0.235274,
+              0.235036334,
+              0.235881792,
+              0.23473558300000003,
+              0.235956292,
+              0.235217167,
+              0.23675920900000003
+            ],
+            "candidate": [
+              0.020311833,
+              0.015701125,
+              0.016956083,
+              0.016292042,
+              0.017150125000000002,
+              0.016519458,
+              0.016905542000000003,
+              0.015482584
+            ]
+          },
+          "median_s": {
+            "baseline": 0.235577896,
+            "candidate": 0.0167125
+          },
+          "paired_speedup": 14.098575016289494,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.1939308720343433e-05,
+            "candidate_sum_vs_margin": 8.541986744603491e-07,
+            "baseline_vs_candidate": 1.1444091796875e-05
+          },
+          "input_sha256": "499351e00c6029a17786fa8b6ea8968a81c9d1bad0a56138b5c5f7cb6614e4a5"
+        }
+      }
+    },
+    "adult-small": {
+      "trees": 10,
+      "leaves": 76,
+      "max_distinct_features": 3,
+      "paths_by_order": {
+        "1": 24,
+        "2": 52
+      },
+      "model_sha256": "a3f8c3a0637215df0e93c4df720ab9fedea50e2c3e64dc83dd146dd98028e44b",
+      "features": 14,
+      "compile_s": {
+        "baseline": 0.0013507920084521174,
+        "candidate": 0.001952082966454327
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000153041,
+              0.00014837500000000002,
+              0.000153541,
+              0.000138834,
+              0.000144167,
+              0.00014629200000000001,
+              0.00014820800000000001,
+              0.000134167
+            ],
+            "candidate": [
+              0.000143917,
+              0.00014900000000000002,
+              0.000136584,
+              0.00013675000000000002,
+              0.000130833,
+              0.00012308300000000001,
+              0.000134208,
+              0.000124334
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00014725000000000003,
+            "candidate": 0.000135396
+          },
+          "paired_speedup": 1.0905007750302194,
+          "candidate_wins": 7,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 5.821857484988868e-08,
+            "candidate_sum_vs_margin": 6.75340743327979e-08,
+            "baseline_vs_candidate": 1.4901161193847656e-08
+          },
+          "input_sha256": "b1e812bbc5c06a1695a64c0eb7125c0b5c034625ca34df295ede230aa4cadb4a"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000152959,
+              0.00014220900000000002,
+              0.000156334,
+              0.000135542,
+              0.00014425,
+              0.000148416,
+              0.000145875,
+              0.000140125
+            ],
+            "candidate": [
+              0.0001205,
+              0.000141375,
+              0.00013304200000000002,
+              0.00012187500000000001,
+              0.000116459,
+              0.00012304200000000002,
+              0.00012204200000000001,
+              0.000123917
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0001450625,
+            "candidate": 0.000122542
+          },
+          "paired_speedup": 1.185178881580348,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.2835016605095007e-07,
+            "candidate_sum_vs_margin": 1.2155123840784654e-07,
+            "baseline_vs_candidate": 5.960464477539063e-08
+          },
+          "input_sha256": "db8da918623bdeefa09ba09230be5c8eed58f0bbfd17ef73d261a505154d47a9"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000144708,
+              0.000144291,
+              0.000146875,
+              0.00013975,
+              0.000139834,
+              0.00015554200000000002,
+              0.000135291,
+              0.000149208
+            ],
+            "candidate": [
+              0.00013254100000000002,
+              0.000124583,
+              0.000118208,
+              0.00012675000000000002,
+              0.000123625,
+              0.000129084,
+              0.00012187500000000001,
+              0.00012783300000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0001444995,
+            "candidate": 0.0001256665
+          },
+          "paired_speedup": 1.1446529922141804,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.6318517737090588e-07,
+            "candidate_sum_vs_margin": 1.2155123840784654e-07,
+            "baseline_vs_candidate": 8.940696716308594e-08
+          },
+          "input_sha256": "6e14804cf3df5f08162c791a5a7055d6b2fc8d85c71aca0a74ffe6c234603b69"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0001685,
+              0.0001415,
+              0.000147417,
+              0.000148125,
+              0.00015045800000000002,
+              0.000147458,
+              0.00014458300000000002,
+              0.000142458
+            ],
+            "candidate": [
+              0.000124416,
+              0.00012675000000000002,
+              0.000128334,
+              0.0001285,
+              0.000135208,
+              0.000126792,
+              0.00012720800000000002,
+              0.00012541600000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0001474375,
+            "candidate": 0.000127
+          },
+          "paired_speedup": 1.1426426251970159,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 1.7339834812446497e-07,
+            "candidate_sum_vs_margin": 1.3738372217630967e-07,
+            "baseline_vs_candidate": 1.1920928955078125e-07
+          },
+          "input_sha256": "4dc07ced09a9e6a9e9b171db3f1b3e276aa278b289f62617f695452d1d0649d0"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000196417,
+              0.00018995900000000002,
+              0.00020904200000000002,
+              0.000193167,
+              0.000203875,
+              0.000300667,
+              0.00020400000000000003,
+              0.000234667
+            ],
+            "candidate": [
+              0.00019245900000000002,
+              0.00020775,
+              0.000200334,
+              0.00020225,
+              0.000182041,
+              0.000198375,
+              0.00019816700000000002,
+              0.00020554200000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00020393750000000002,
+            "candidate": 0.0001993545
+          },
+          "paired_speedup": 1.0364510895451142,
+          "candidate_wins": 6,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.1266168914735317e-07,
+            "candidate_sum_vs_margin": 1.7933780327439308e-07,
+            "baseline_vs_candidate": 1.7881393432617188e-07
+          },
+          "input_sha256": "6e39f7689b26e14e28fc8b9b83fd715aa714eab87df6c90ba38b1a33b6a468ea"
+        }
+      }
+    },
+    "cal_housing-small": {
+      "trees": 10,
+      "leaves": 80,
+      "max_distinct_features": 2,
+      "paths_by_order": {
+        "1": 80
+      },
+      "model_sha256": "d3263dc12f6bd9e46dd9ed68e3fabe93e3891f7318e72ec4d18fd5a42f804d2b",
+      "features": 8,
+      "compile_s": {
+        "baseline": 0.0012161670019850135,
+        "candidate": 0.0012942500179633498
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00013758300000000001,
+              0.00013845800000000002,
+              0.000142125,
+              0.000142792,
+              0.000129958,
+              0.000127,
+              0.000131042,
+              0.000132542
+            ],
+            "candidate": [
+              0.000121458,
+              0.00013550000000000001,
+              0.00012870900000000002,
+              0.000114667,
+              0.000134167,
+              0.00012375,
+              0.00011054200000000001,
+              0.00012350000000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0001350625,
+            "candidate": 0.000123625
+          },
+          "paired_speedup": 1.0887248549854625,
+          "candidate_wins": 7,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.654269337654114e-07,
+            "candidate_sum_vs_margin": 2.630986273288727e-07,
+            "baseline_vs_candidate": 1.4901161193847656e-08
+          },
+          "input_sha256": "db9f1226bbd14a0f3d3fb7e8ee69906d0e6fb2d8b5a06184ab9fcee2b13d2126"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000155291,
+              0.000131666,
+              0.00014275,
+              0.000136625,
+              0.00014187500000000002,
+              0.00014416600000000002,
+              0.000146584,
+              0.000175334
+            ],
+            "candidate": [
+              0.00012120800000000001,
+              0.000122958,
+              0.00012116700000000001,
+              0.00011895900000000001,
+              0.00012258400000000002,
+              0.00012058400000000001,
+              0.000109208,
+              0.000132917
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000143458,
+            "candidate": 0.00012118750000000001
+          },
+          "paired_speedup": 1.1868454874134267,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.273598849773407e-07,
+            "candidate_sum_vs_margin": 2.9848888516426086e-07,
+            "baseline_vs_candidate": 4.470348358154297e-08
+          },
+          "input_sha256": "4589a6dd34d36a190a58b952264017d218227043867b02aa71950447cf4020a4"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00013758300000000001,
+              0.00014395800000000002,
+              0.000142041,
+              0.000140042,
+              0.000140958,
+              0.00014412500000000002,
+              0.00014079200000000002,
+              0.000143291
+            ],
+            "candidate": [
+              0.00011570900000000001,
+              0.00025554200000000004,
+              0.00010770900000000001,
+              0.00011725,
+              0.000123583,
+              0.000125208,
+              0.00012083300000000001,
+              0.000124542
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00014149950000000002,
+            "candidate": 0.000122208
+          },
+          "paired_speedup": 1.1581314909662646,
+          "candidate_wins": 7,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.727618604898453e-07,
+            "candidate_sum_vs_margin": 3.434251993894577e-07,
+            "baseline_vs_candidate": 7.450580596923828e-08
+          },
+          "input_sha256": "4eaa132b2c39663b28e09368e5a18b5e68607c513dacb548f071c78b4a841eb3"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000146333,
+              0.00013720800000000002,
+              0.000142416,
+              0.000150042,
+              0.000148667,
+              0.000141458,
+              0.00014325,
+              0.00014879200000000002
+            ],
+            "candidate": [
+              0.000122291,
+              0.000121625,
+              0.00011945800000000001,
+              0.000139042,
+              0.000119958,
+              0.00011775,
+              0.000125542,
+              0.00012920800000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00014479150000000002,
+            "candidate": 0.000121958
+          },
+          "paired_speedup": 1.171877131577634,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.740133251994848e-07,
+            "candidate_sum_vs_margin": 3.5762786865234375e-07,
+            "baseline_vs_candidate": 1.043081283569336e-07
+          },
+          "input_sha256": "b52635a4bbc3c28ddfeaa0da541ec1b57b8dd4943df6327704bef149e07cd2e7"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00019050000000000002,
+              0.000185958,
+              0.000182291,
+              0.00019075,
+              0.00018016600000000002,
+              0.000186584,
+              0.00018220900000000002,
+              0.000185958
+            ],
+            "candidate": [
+              0.000175708,
+              0.000180959,
+              0.000182625,
+              0.000182625,
+              0.00019370900000000003,
+              0.00018229200000000002,
+              0.00017004200000000002,
+              0.000200334
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000185958,
+            "candidate": 0.00018245850000000001
+          },
+          "paired_speedup": 1.0255848423989207,
+          "candidate_wins": 5,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.878958523273468e-07,
+            "candidate_sum_vs_margin": 3.657769411802292e-07,
+            "baseline_vs_candidate": 8.940696716308594e-08
+          },
+          "input_sha256": "7661b9cb51b025cc158a066628331b6c02d26c0271c0b4221bdadef24e4eb52c"
+        }
+      }
+    },
+    "covtype-small": {
+      "trees": 70,
+      "leaves": 500,
+      "max_distinct_features": 3,
+      "paths_by_order": {
+        "1": 400,
+        "2": 100
+      },
+      "model_sha256": "376385713ad3ad2ffdeed37264d9a433e7687801b579a14e719034f9fe90d02a",
+      "features": 54,
+      "compile_s": {
+        "baseline": 0.0031947079696692526,
+        "candidate": 0.004836957959923893
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000142459,
+              0.000142625,
+              0.000132833,
+              0.000144375,
+              0.000138667,
+              0.00012962500000000002,
+              0.000139083,
+              0.000135084
+            ],
+            "candidate": [
+              0.00013316600000000002,
+              0.00013158400000000002,
+              0.00012354100000000002,
+              0.000133625,
+              0.000126791,
+              0.000126,
+              0.000122792,
+              0.00012583400000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000138875,
+            "candidate": 0.00012639550000000002
+          },
+          "paired_speedup": 1.0778314571873742,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.416782081127167e-07,
+            "candidate_sum_vs_margin": 2.3542088456451893e-07,
+            "baseline_vs_candidate": 3.725290298461914e-08
+          },
+          "input_sha256": "70ad1ec21a077a8a7f65980a0195fdc1c2f105888dabe0aa764ec0d10b81f81f"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000159542,
+              0.000136417,
+              0.000147875,
+              0.000141125,
+              0.000141833,
+              0.000147083,
+              0.000146333,
+              0.000144666
+            ],
+            "candidate": [
+              0.000134792,
+              0.00012125,
+              0.00011958300000000001,
+              0.000119709,
+              0.000122958,
+              0.000127792,
+              0.00014070800000000002,
+              0.00011962500000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0001454995,
+            "candidate": 0.000122104
+          },
+          "paired_speedup": 1.1662041010984845,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.9226066544651985e-07,
+            "candidate_sum_vs_margin": 2.9054353944957256e-07,
+            "baseline_vs_candidate": 4.470348358154297e-08
+          },
+          "input_sha256": "c581b321960a477b0401139150c06bd4fee7b2ad9d1f50b349a55233c5e283c1"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.00016666600000000002,
+              0.000162291,
+              0.000159834,
+              0.00015770900000000002,
+              0.00016266700000000002,
+              0.000159583,
+              0.00017679200000000002,
+              0.000164208
+            ],
+            "candidate": [
+              0.00016654200000000002,
+              0.000168834,
+              0.00016916700000000002,
+              0.00017045800000000001,
+              0.000185083,
+              0.000175792,
+              0.00017275,
+              0.00017437500000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00016247900000000001,
+            "candidate": 0.000171604
+          },
+          "paired_speedup": 0.9432621445080895,
+          "candidate_wins": 2,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.256427589803934e-07,
+            "candidate_sum_vs_margin": 3.1670788303017616e-07,
+            "baseline_vs_candidate": 5.21540641784668e-08
+          },
+          "input_sha256": "ce55253406c49e0455a361978721df0b7eb7529bffc6b4bfdd89f767002438c3"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000209125,
+              0.00026445900000000004,
+              0.000251208,
+              0.00022012500000000002,
+              0.000251292,
+              0.00021700000000000002,
+              0.00025058400000000004,
+              0.000217375
+            ],
+            "candidate": [
+              0.000211708,
+              0.00024525,
+              0.00021220900000000001,
+              0.00024337500000000002,
+              0.000225333,
+              0.00025229100000000003,
+              0.000219292,
+              0.00026162500000000003
+            ]
+          },
+          "median_s": {
+            "baseline": 0.00023535450000000002,
+            "candidate": 0.000234354
+          },
+          "paired_speedup": 1.0330616959635535,
+          "candidate_wins": 4,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.2412935979664326e-07,
+            "candidate_sum_vs_margin": 3.184832166880369e-07,
+            "baseline_vs_candidate": 5.21540641784668e-08
+          },
+          "input_sha256": "6a4e5c1a53c09d4328b033f383eeb4973810db78de6ca0fcf0d77eb5aebf3120"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000669833,
+              0.000684625,
+              0.001012375,
+              0.000754208,
+              0.000951667,
+              0.000725584,
+              0.0009384590000000001,
+              0.0007243750000000001
+            ],
+            "candidate": [
+              0.000507542,
+              0.00080075,
+              0.000602084,
+              0.0008958330000000001,
+              0.00056775,
+              0.000798083,
+              0.000540792,
+              0.000768875
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0007398960000000001,
+            "candidate": 0.0006854795000000001
+          },
+          "paired_speedup": 1.130940995437918,
+          "candidate_wins": 4,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 3.2939715310931206e-07,
+            "candidate_sum_vs_margin": 3.1662057153880596e-07,
+            "baseline_vs_candidate": 5.960464477539063e-08
+          },
+          "input_sha256": "e68ebdd1e4c6659d1a9fa076970e63f0c9547b1128afc6ad9c9a8af230d5cefc"
+        }
+      }
+    },
+    "fashion_mnist-small": {
+      "trees": 100,
+      "leaves": 800,
+      "max_distinct_features": 3,
+      "paths_by_order": {
+        "2": 800
+      },
+      "model_sha256": "8050a6345ceede48bb1a0c400b5250cc44f4d3aff941ba48ffce46c62ccbe314",
+      "features": 784,
+      "compile_s": {
+        "baseline": 0.005800916987936944,
+        "candidate": 0.004910124989692122
+      },
+      "batches": {
+        "1": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000153,
+              0.000152959,
+              0.00014450000000000002,
+              0.000148584,
+              0.000147625,
+              0.00014350000000000002,
+              0.00012962500000000002,
+              0.000146083
+            ],
+            "candidate": [
+              0.000139375,
+              0.00014320900000000002,
+              0.000123792,
+              0.000133542,
+              0.000127333,
+              0.000136792,
+              0.00012550000000000001,
+              0.000128958
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000146854,
+            "candidate": 0.00013125000000000002
+          },
+          "paired_speedup": 1.1051982839681012,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 2.3472239263355732e-08,
+            "candidate_sum_vs_margin": 1.5854311641305685e-08,
+            "baseline_vs_candidate": 2.2351741790771484e-08
+          },
+          "input_sha256": "752b9b5c41d40a77a731c7a13c5ba0b80dc751d43867b5eed3639758daa35e96"
+        },
+        "32": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000241959,
+              0.00018620800000000002,
+              0.000190917,
+              0.00017729100000000002,
+              0.00018783300000000002,
+              0.00018445900000000002,
+              0.000189375,
+              0.000297916
+            ],
+            "candidate": [
+              0.000169583,
+              0.000231625,
+              0.000182208,
+              0.00018962500000000001,
+              0.000178208,
+              0.00018475000000000002,
+              0.000170375,
+              0.00018854100000000002
+            ]
+          },
+          "median_s": {
+            "baseline": 0.000188604,
+            "candidate": 0.000183479
+          },
+          "paired_speedup": 1.0509034720867492,
+          "candidate_wins": 5,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 5.2677933126688004e-08,
+            "candidate_sum_vs_margin": 2.639717422425747e-08,
+            "baseline_vs_candidate": 4.470348358154297e-08
+          },
+          "input_sha256": "9f20c4efe9493be38f8acaa9cc29c9cc9e8db1a252875232c1082a04d671f742"
+        },
+        "256": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.000419208,
+              0.00037958400000000003,
+              0.00043483400000000005,
+              0.00037391700000000003,
+              0.00047616600000000003,
+              0.000372875,
+              0.000457583,
+              0.000391375
+            ],
+            "candidate": [
+              0.000344916,
+              0.00042254200000000003,
+              0.00027712500000000003,
+              0.00042825000000000003,
+              0.00027395800000000004,
+              0.00044375,
+              0.000277375,
+              0.000437834
+            ]
+          },
+          "median_s": {
+            "baseline": 0.0004052915,
+            "candidate": 0.000383729
+          },
+          "paired_speedup": 1.0568629701808514,
+          "candidate_wins": 4,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 5.157198756933212e-08,
+            "candidate_sum_vs_margin": 2.750311978161335e-08,
+            "baseline_vs_candidate": 4.470348358154297e-08
+          },
+          "input_sha256": "5b043dd7447661421c5cd3e73c29d2529637354bc14f91f4a2b579932fe3010f"
+        },
+        "1024": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.0009667920000000001,
+              0.001208167,
+              0.001038958,
+              0.0012428340000000002,
+              0.0010786670000000002,
+              0.001195792,
+              0.001061459,
+              0.001165667
+            ],
+            "candidate": [
+              0.0008771250000000001,
+              0.000763042,
+              0.0008740410000000001,
+              0.000835875,
+              0.000859584,
+              0.0007644580000000001,
+              0.0008843750000000001,
+              0.0008225000000000001
+            ]
+          },
+          "median_s": {
+            "baseline": 0.001122167,
+            "candidate": 0.0008477295
+          },
+          "paired_speedup": 1.3360476384731461,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 6.664777174592018e-08,
+            "candidate_sum_vs_margin": 2.930755726993084e-08,
+            "baseline_vs_candidate": 5.21540641784668e-08
+          },
+          "input_sha256": "6dd012529f9d5eac05b6f34fcc665541f72c851adcfbddfd08dc50203c837141"
+        },
+        "8192": {
+          "order": [
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ],
+            [
+              "baseline",
+              "candidate"
+            ],
+            [
+              "candidate",
+              "baseline"
+            ]
+          ],
+          "samples_s": {
+            "baseline": [
+              0.006408125000000001,
+              0.008057625,
+              0.007014709,
+              0.008390083000000001,
+              0.007194042,
+              0.008456291000000001,
+              0.0071763750000000005,
+              0.008045542000000001
+            ],
+            "candidate": [
+              0.005122750000000001,
+              0.004374125,
+              0.005202792,
+              0.00314975,
+              0.005496458,
+              0.0043620410000000005,
+              0.005293959,
+              0.0041285
+            ]
+          },
+          "median_s": {
+            "baseline": 0.007619792,
+            "candidate": 0.004748437500000001
+          },
+          "paired_speedup": 1.598844700778232,
+          "candidate_wins": 8,
+          "max_abs_error": {
+            "baseline_sum_vs_margin": 5.948822945356369e-08,
+            "candidate_sum_vs_margin": 2.4418113753199577e-08,
+            "baseline_vs_candidate": 5.21540641784668e-08
+          },
+          "input_sha256": "499351e00c6029a17786fa8b6ea8968a81c9d1bad0a56138b5c5f7cb6614e4a5"
+        }
+      }
+    }
+  }
+}

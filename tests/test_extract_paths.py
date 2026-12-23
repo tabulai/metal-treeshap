@@ -50,6 +50,16 @@ class DartLayoutTests(unittest.TestCase):
         self.assertEqual(extracted.booster, "gbtree")
         self.assertFalse(extracted.extras["uses_dropout_weights"])
 
+    def test_weights_inside_tree_model(self) -> None:
+        model = self.flattened()
+        gb = model["learner"]["gradient_booster"]
+        gb["model"]["weight_drop"] = gb.pop("weight_drop")
+        model["version"] = [3, 4, 0]
+        self.assertEqual(extract_model(model), extract_model(self.flattened()))
+        gb["model"]["weight_drop"].pop()
+        with self.assertRaisesRegex(ValueError, "weight_drop has 29 entries"):
+            extract_model(model)
+
     def test_frozen_xgboost_33_model_uses_flattened_layout(self) -> None:
         path = ROOT / "tests" / "fixtures" / "dart-xgb33" / "model.json"
         with path.open() as f:

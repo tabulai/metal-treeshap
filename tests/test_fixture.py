@@ -18,6 +18,7 @@ the same frozen expectations — the repository-reproducible form of the on-devi
 runs (observed Metal errors: <= 6.501e-6 across all eight current fixtures).
 
 Usage: python tests/test_fixture.py [path/to/reference_cli] [--metal-cli path/to/metal_cli]
+             [--metal-algorithm treeshap|quadrature]
              [--metal-rows-per-simdgroup N]
              [--metal-atomic-tile-rows N]
              [--metal-accumulation atomic|simdgroup|deterministic]
@@ -48,6 +49,7 @@ from extract_paths import extract_model, write_paths_csv  # noqa: E402
 
 ARGS = sys.argv[1:]
 METAL_CLI = os.environ.get("METAL_CLI")
+METAL_ALGORITHM = os.environ.get("METAL_ALGORITHM", "quadrature")
 METAL_ROWS_PER_SIMDGROUP = os.environ.get("METAL_ROWS_PER_SIMDGROUP", "1024")
 METAL_ATOMIC_TILE_ROWS = os.environ.get("METAL_ATOMIC_TILE_ROWS", "0")
 METAL_ACCUMULATION = os.environ.get("METAL_ACCUMULATION", "atomic")
@@ -59,6 +61,12 @@ if "--metal-cli" in ARGS:
     if idx + 1 >= len(ARGS):
         raise SystemExit("--metal-cli requires a path")
     METAL_CLI = ARGS[idx + 1]
+    del ARGS[idx:idx + 2]
+if "--metal-algorithm" in ARGS:
+    idx = ARGS.index("--metal-algorithm")
+    if idx + 1 >= len(ARGS):
+        raise SystemExit("--metal-algorithm requires a value")
+    METAL_ALGORITHM = ARGS[idx + 1]
     del ARGS[idx:idx + 2]
 if "--metal-rows-per-simdgroup" in ARGS:
     idx = ARGS.index("--metal-rows-per-simdgroup")
@@ -102,6 +110,8 @@ except ValueError as exc:
     raise SystemExit("Metal atomic tile rows must be an integer") from exc
 if METAL_ATOMIC_TILE_ROWS_INT < 0 or METAL_ATOMIC_TILE_ROWS_INT > 2**32 - 1:
     raise SystemExit("Metal atomic tile rows must be in [0, 2^32-1]")
+if METAL_ALGORITHM not in {"treeshap", "quadrature"}:
+    raise SystemExit("Metal algorithm must be treeshap or quadrature")
 if METAL_ACCUMULATION not in {"atomic", "simdgroup", "deterministic"}:
     raise SystemExit("Metal accumulation must be atomic, simdgroup, or deterministic")
 if METAL_MODEL_STORAGE not in {"shared", "private"}:
@@ -149,14 +159,20 @@ def run_fixture(case_dir: str) -> None:
         metal_err = None
         if METAL_CLI:
             outm = os.path.join(td, "om.csv")
-            subprocess.run([METAL_CLI, paths_csv, x_csv, str(num_groups), outm, icept,
-                            "--rows-per-simdgroup", str(METAL_ROWS_PER_SIMDGROUP_INT),
-                            "--atomic-tile-rows", str(METAL_ATOMIC_TILE_ROWS_INT),
-                            "--accumulation", METAL_ACCUMULATION,
-                            "--deterministic-scratch-mib",
-                            str(METAL_DETERMINISTIC_SCRATCH_MIB_INT),
-                            "--model-storage", METAL_MODEL_STORAGE],
-                           check=True, capture_output=True)
+            run = subprocess.run(
+                [METAL_CLI, paths_csv, x_csv, str(num_groups), outm, icept,
+                 "--algorithm", METAL_ALGORITHM,
+                 "--rows-per-simdgroup", str(METAL_ROWS_PER_SIMDGROUP_INT),
+                 "--atomic-tile-rows", str(METAL_ATOMIC_TILE_ROWS_INT),
+                 "--accumulation", METAL_ACCUMULATION,
+                 "--deterministic-scratch-mib", str(METAL_DETERMINISTIC_SCRATCH_MIB_INT),
+                 "--model-storage", METAL_MODEL_STORAGE],
+                check=True, capture_output=True, text=True,
+            )
+            if meta["case"] == "deep31-comb":
+                # Check the compiled order as well as agreement with the FP64 reference.
+                points = 16 if METAL_ALGORITHM == "quadrature" else 0
+                assert f"quadrature_points={points}" in run.stderr.split(), run.stderr
             phism = np.loadtxt(outm, delimiter=",").reshape(n_test, per_row)
             metal_err = float(np.max(np.abs(phism - expected.reshape(n_test, per_row))))
 
@@ -172,7 +188,7 @@ def run_fixture(case_dir: str) -> None:
     print(f"[{status}] fixture '{meta['case']}' ({kind}"
           + (f", frozen with xgboost {meta['xgboost_version']}" if "xgboost_version" in meta
              else "") + f"): reference max|phi - expected| = {err:.3e}"
-          + (f", METAL[{METAL_ACCUMULATION},{METAL_MODEL_STORAGE},"
+          + (f", METAL[{METAL_ALGORITHM},{METAL_ACCUMULATION},{METAL_MODEL_STORAGE},"
              f"rps={METAL_ROWS_PER_SIMDGROUP_INT},tile={METAL_ATOMIC_TILE_ROWS_INT}] "
              f"max|phi - expected| = {metal_err:.3e}" if metal_err is not None
              else "") + f" (tol {tol})")
@@ -187,7 +203,8 @@ if __name__ == "__main__":
                          "--update-fixtures and tools/make_deep_fixture.py first")
     for case in cases:
         run_fixture(os.path.join(FX_ROOT, case))
-    engines = "reference" + (f" + Metal[{METAL_ACCUMULATION},{METAL_MODEL_STORAGE},"
+    engines = "reference" + (f" + Metal[{METAL_ALGORITHM},{METAL_ACCUMULATION},"
+                             f"{METAL_MODEL_STORAGE},"
                              f"rps={METAL_ROWS_PER_SIMDGROUP_INT},"
                              f"tile={METAL_ATOMIC_TILE_ROWS_INT}]"
                              if METAL_CLI else "")
