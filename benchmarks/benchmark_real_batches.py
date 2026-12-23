@@ -134,6 +134,7 @@ def benchmark(name, size, data, args):
     for rows in args.batches:
         repeats = args.rounds * (4 if rows <= 128 else 2 if rows <= 1024 else 1)
         cell = measure_batch(booster, models, test[:rows], args.nthread, args.warmup, repeats, rng)
+        cell["tree_kernel"] = models["quadrature"].last_timings.get("tree_kernel")
         batches[rows] = cell
         times = "  ".join(f"{key} {cell['median_s'][key] * 1000:.4f}" for key in ENGINES)
         print(f"  {rows:5d} rows  {times} ms", flush=True)

@@ -102,6 +102,8 @@ def validate(report):
                 if input_hashes.setdefault((dataset, n), digest) != digest:
                     raise ValueError("different held-out inputs across model sizes")
                 metrics = _metrics(batch, tolerance)
+                if "tree_kernel" in batch:
+                    metrics["tree_kernel"] = batch["tree_kernel"]
                 if "base_rounds" in design:
                     multiplier = 4 if n <= 128 else 2 if n <= 1024 else 1
                     if metrics["rounds"] != multiplier * design["base_rounds"]:

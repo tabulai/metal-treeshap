@@ -10,6 +10,8 @@ nanobind gives its native types an independent registry. Example invocation
 
 The optional cache contains one NAME.json booster and one NAME.npy test matrix
 per workload. Use a fresh directory when changing XGBoost or the input data.
+For more samples on small batches, use --rounds-by-rows 1:120,32:120,256:40,1024:20,8192:10.
+Use --baseline-tree-kernel and --candidate-tree-kernel to request specific kernels.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import inspect
 import json
 import sys
 import time
@@ -35,7 +38,22 @@ SYNTHETIC_ROWS = 8192
 ENGINES = ("baseline", "candidate")
 
 
-def load_wheel(root: Path, name: str):
+def parse_rounds_by_rows(value: str) -> dict[int, int]:
+    result = {}
+    for item in value.split(","):
+        try:
+            rows, rounds = map(int, item.split(":"))
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError("Expected ROWS:ROUNDS pairs") from exc
+        if rows < 1 or rows in result:
+            raise argparse.ArgumentTypeError("Use distinct positive row counts")
+        if rounds < 2 or rounds % 2:
+            raise argparse.ArgumentTypeError("Round counts must be positive and even")
+        result[rows] = rounds
+    return result
+
+
+def load_wheel(root: Path, name: str, tree_kernel: str = "auto"):
     package = root.resolve() / "metal_treeshap"
     spec = importlib.util.spec_from_file_location(name, package / "__init__.py")
     module = importlib.util.module_from_spec(spec)
@@ -46,6 +64,14 @@ def load_wheel(root: Path, name: str):
         raise RuntimeError("Rebuild the candidate with CXXFLAGS=-DNB_DOMAIN=metal_ab_candidate")
     if Path(native.__file__).resolve().parent != package:
         raise RuntimeError(f"Wrong native extension loaded for {name}")
+    # The public from_xgboost forwards keyword arguments to from_paths. Older
+    # wheels have a single kernel choice and must not receive the new keyword.
+    options = {}
+    parameters = inspect.signature(module.MetalTreeExplainer.from_paths).parameters
+    if "tree_kernel" in parameters:
+        options["tree_kernel"] = tree_kernel
+    elif tree_kernel != "auto":
+        raise ValueError(f"{root} does not support tree_kernel={tree_kernel!r}")
     # The default resource lookup uses the canonical package name in both
     # wheels. Pin each shader explicitly to avoid timing the same code twice.
     compile_model = partial(
@@ -53,6 +79,7 @@ def load_wheel(root: Path, name: str):
         kernel=package / "treeshap.metal",
         algorithm="quadrature",
         accumulation="atomic",
+        **options,
     )
     return compile_model, {
         "version": module.__version__,
@@ -183,7 +210,13 @@ def benchmark(name, compilers, args):
     for rows in args.rows:
         x = test[:rows]
         run = {key: partial(model.shap_values, x) for key, model in models.items()}
-        result = measure_pair(run, x.shape[1], margin[:rows], args.warmup, args.rounds)
+        result = measure_pair(
+            run, x.shape[1], margin[:rows], args.warmup, args.rounds_by_rows[rows]
+        )
+        for key, model in models.items():
+            timings = getattr(model, "last_timings", None)
+            if timings and "tree_kernel" in timings:
+                result.setdefault("tree_kernel", {})[key] = timings["tree_kernel"]
         # Match the differing hash conventions of the two original benchmarks.
         result["input_sha256"] = hashlib.sha256(x).hexdigest() if synthetic else _hash_arrays(x)
         batches[rows] = result
@@ -192,30 +225,53 @@ def benchmark(name, compilers, args):
     return {**info, "features": test.shape[1], "compile_s": compile_s, "batches": batches}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def parse_args(parser):
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
+    for key in ENGINES:
+        parser.add_argument(
+            f"--{key}-tree-kernel", choices=("auto", "fused", "compact"), default="auto"
+        )
     parser.add_argument("--workloads", help="Comma-separated synthetic or dataset-size names")
     parser.add_argument(
-        "--rows", type=lambda s: [int(n) for n in s.split(",")], default="1024,8192"
+        "--rows",
+        type=lambda s: [int(n) for n in s.split(",")],
+        help="Comma-separated batch sizes. Defaults to the override keys or 1024,8192.",
     )
     parser.add_argument("--rounds", type=int, default=6)
+    parser.add_argument(
+        "--rounds-by-rows",
+        type=parse_rounds_by_rows,
+        default={},
+        metavar="ROWS:ROUNDS,...",
+        help="Override --rounds at specified sizes, e.g. 1:120,8192:10. Counts must be even.",
+    )
     parser.add_argument("--warmup", type=int, default=2)
     parser.add_argument("--cache-dir", type=Path)
     parser.add_argument("--xgboost-source", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.rows is None:
+        args.rows = list(args.rounds_by_rows) or [1024, 8192]
+    if args.rounds_by_rows.keys() - set(args.rows):
+        parser.error("--rounds-by-rows contains a batch size missing from --rows")
     if args.rounds < 2 or args.rounds % 2 or args.warmup < 0:
         parser.error("Use positive even rounds for balanced pairs and nonnegative warmups")
     if args.baseline.resolve() == args.candidate.resolve():
         parser.error("Supply two distinct unpacked wheel directories")
+    args.rounds_by_rows = {n: args.rounds_by_rows.get(n, args.rounds) for n in args.rows}
+    return args
 
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    args = parse_args(parser)
     # Load the baseline under the public name before importing the shared
     # helpers, which themselves import metal_treeshap.
     compilers, wheels = {}, {}
-    compilers["baseline"], wheels["baseline"] = load_wheel(args.baseline, "metal_treeshap")
-    compilers["candidate"], wheels["candidate"] = load_wheel(args.candidate, "metal_treeshap_ab")
+    preferences = {k: getattr(args, f"{k}_tree_kernel") for k in ENGINES}
+    for key, module in zip(ENGINES, ("metal_treeshap", "metal_treeshap_ab"), strict=True):
+        compilers[key], wheels[key] = load_wheel(getattr(args, key), module, preferences[key])
     from benchmark_mac import _sha256_path
     from benchmark_quadrature import TOLERANCE, WORKLOADS, environment
     from benchmark_real_batches import HOLDOUT, SOURCES
@@ -252,6 +308,8 @@ def main():
         "design": {
             "rows": args.rows,
             "rounds": args.rounds,
+            "rounds_by_rows": args.rounds_by_rows,
+            "tree_kernel_requested": preferences,
             "warmup": args.warmup,
             "seed": SEED,
             "nthread": NTHREAD,

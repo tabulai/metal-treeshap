@@ -56,9 +56,12 @@ def main():
     bias = z**depth
     share = (1.0 - bias) / depth
     results = {"cpu": model.predict(data, pred_contribs=True)[0]}
-    for algorithm in ("treeshap", "quadrature"):
-        explainer = MetalTreeExplainer.from_xgboost(model, algorithm=algorithm)
-        results[algorithm] = explainer(X)[0]
+    for name in ("treeshap", "auto", "fused", "compact"):
+        options = {"algorithm": name} if name == "treeshap" else {"tree_kernel": name}
+        explainer = MetalTreeExplainer.from_xgboost(model, **options)
+        results[name] = explainer(X)[0]
+        if name in ("fused", "compact") and explainer.last_timings["tree_kernel"] != name:
+            raise AssertionError(f"Expected the {name} tree kernel")
 
     print(f"XGBoost {xgb.__version__}, depth {depth}, expected share {share:.12g}")
     for name, values in results.items():

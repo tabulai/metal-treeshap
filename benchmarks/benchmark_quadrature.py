@@ -206,12 +206,14 @@ def benchmark(name: str, args: argparse.Namespace) -> dict:
     margin = booster.predict(dtest, output_margin=True)
     runners = {"cpu": partial(booster.predict, dtest, pred_contribs=True)}
     points = {}
+    models = {}
     for algorithm in ("treeshap", "quadrature"):
         start = time.perf_counter()
         model = mts.MetalTreeExplainer.from_xgboost(
             booster, algorithm=algorithm, accumulation="atomic"
         )
         setup[f"compile_{algorithm}"] = time.perf_counter() - start
+        models[algorithm] = model
         points[algorithm] = model.quadrature_points
         runners[algorithm] = partial(model.shap_values, x)
     metadata = model_info(booster)
@@ -250,6 +252,7 @@ def benchmark(name: str, args: argparse.Namespace) -> dict:
         **metadata,
         "input_sha256": hashlib.sha256(x).hexdigest(),
         "quadrature_points": points,
+        "tree_kernel": models["quadrature"].last_timings.get("tree_kernel"),
         "setup_s": setup,
         "order": orders,
         "samples_s": samples,

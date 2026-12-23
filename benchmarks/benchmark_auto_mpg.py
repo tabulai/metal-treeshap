@@ -215,6 +215,7 @@ def main():
     for n in (392, 8000, 64000):
         x = base if n == len(base) else np.tile(base, (n // len(base) + 1, 1))[:n]
         result = measure(booster, explainers, x, rng)
+        result["tree_kernel"] = explainers["optimized"].last_timings.get("tree_kernel")
         report["workloads"][n] = result
         print(n, result["median_ms"], result["speedups"], flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)

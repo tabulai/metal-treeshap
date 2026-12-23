@@ -3,7 +3,7 @@
     {
       "comparison": {
         "max_abs_attribution_error": 1.1920928955078125e-07,
-        "metal_speedup_vs_cpu": 13.93897558267311
+        "metal_speedup_vs_cpu": 6.224681141156116
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -15,33 +15,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "eb0107c2bb0791e1b1444578af723055005487d72e431bd83d7ed2c391722b50",
           "features": 14,
-          "fetch_s": 0.6251705839531496,
+          "fetch_s": 0.04175670800032094,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 1.1920928955078125e-07,
-          "mean_s": 0.003202667005825788,
-          "median_s": 0.0030264999950304627,
+          "mean_s": 0.0028247998212464153,
+          "median_s": 0.002980582998134196,
           "model": "adult-small",
           "model_json_sha256": "26d1816a4dfe0e50b9ce53f848a293730837e289c0d6b3dfcdd8107ae3e46fe3",
           "nthread": 16,
@@ -53,51 +53,51 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 3304146.709539098,
+          "rows_per_s": 3355048.3265387556,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:53:49.040352+00:00",
+              "finished_utc": "2026-12-23T09:53:22.328045+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 0.0030264999950304627,
-              "started_utc": "2026-12-23T00:53:49.037320+00:00"
+              "seconds": 0.002980582998134196,
+              "started_utc": "2026-12-23T09:53:22.325061+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.043960+00:00",
+              "finished_utc": "2026-12-23T09:53:22.331463+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 0.0030557080172002316,
-              "started_utc": "2026-12-23T00:53:49.040903+00:00"
+              "seconds": 0.002698791038710624,
+              "started_utc": "2026-12-23T09:53:22.328762+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.046952+00:00",
+              "finished_utc": "2026-12-23T09:53:22.334473+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 0.0029828340047970414,
-              "started_utc": "2026-12-23T00:53:49.043965+00:00"
+              "seconds": 0.0030036670505069196,
+              "started_utc": "2026-12-23T09:53:22.331466+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.051353+00:00",
+              "finished_utc": "2026-12-23T09:53:22.338288+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 0.004056709003634751,
-              "started_utc": "2026-12-23T00:53:49.047294+00:00"
+              "seconds": 0.0032246659975498915,
+              "started_utc": "2026-12-23T09:53:22.335060+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.054676+00:00",
+              "finished_utc": "2026-12-23T09:53:22.341247+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 0.0028915840084664524,
-              "started_utc": "2026-12-23T00:53:49.051783+00:00"
+              "seconds": 0.002216292021330446,
+              "started_utc": "2026-12-23T09:53:22.339030+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.0003477080026641488,
+          "setup_s": 0.0007202500128187239,
           "size": "small",
-          "std_s": 0.00043060856323099393,
+          "std_s": 0.00034707774307519854,
           "training_rows": 48842,
-          "training_s": 0.019111666013486683,
+          "training_s": 0.015079749980941415,
           "tree_count": 10,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -110,38 +110,38 @@
           "device": "metal",
           "explain_matrix_sha256": "eb0107c2bb0791e1b1444578af723055005487d72e431bd83d7ed2c391722b50",
           "features": 14,
-          "fetch_s": 0.6251705839531496,
+          "fetch_s": 0.04175670800032094,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 2.384185791015625e-07,
-          "mean_s": 0.0002512916107662022,
-          "median_s": 0.00021712499437853694,
+          "mean_s": 0.000396425009239465,
+          "median_s": 0.0004788330406881869,
           "model": "adult-small",
           "model_json_sha256": "26d1816a4dfe0e50b9ce53f848a293730837e289c0d6b3dfcdd8107ae3e46fe3",
           "nthread": 16,
           "num_bins": 10,
-          "output_sha256": "1952c10a19f6b9b0457369e1cb54bc18dc622928781327efc4791dfcf3ab0677",
+          "output_sha256": "31df6862e901567d7b3ee27e637bba280b2554fd38d2683a21f18e6fd466c976",
           "output_shape": [
             10000,
             15
@@ -149,188 +149,188 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 46056420.30583519,
+          "rows_per_s": 20884106.045873176,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:53:49.040673+00:00",
+              "finished_utc": "2026-12-23T09:53:22.328531+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.0003060830058529973,
-              "started_utc": "2026-12-23T00:53:49.040363+00:00"
+              "seconds": 0.0004788330406881869,
+              "started_utc": "2026-12-23T09:53:22.328049+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.040900+00:00",
+              "finished_utc": "2026-12-23T09:53:22.328760+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.00021641701459884644,
-              "started_utc": "2026-12-23T00:53:49.040682+00:00"
+              "seconds": 0.00021954200929030776,
+              "started_utc": "2026-12-23T09:53:22.328539+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.047285+00:00",
+              "finished_utc": "2026-12-23T09:53:22.335050+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.000316042045596987,
-              "started_utc": "2026-12-23T00:53:49.046965+00:00"
+              "seconds": 0.0005626669735647738,
+              "started_utc": "2026-12-23T09:53:22.334484+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.051573+00:00",
+              "finished_utc": "2026-12-23T09:53:22.338800+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.00021712499437853694,
-              "started_utc": "2026-12-23T00:53:49.051355+00:00"
+              "seconds": 0.0005014159833081067,
+              "started_utc": "2026-12-23T09:53:22.338296+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:49.051780+00:00",
+              "finished_utc": "2026-12-23T09:53:22.339027+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.00020079099340364337,
-              "started_utc": "2026-12-23T00:53:49.051577+00:00"
+              "seconds": 0.0002196670393459499,
+              "started_utc": "2026-12-23T09:53:22.338806+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.08037737500853837,
+          "setup_s": 0.051250374992378056,
           "size": "small",
-          "std_s": 4.925164621319897e-05,
+          "std_s": 0.0001469568335109078,
           "storage_mode": "shared",
           "training_rows": 48842,
-          "training_s": 0.019111666013486683,
+          "training_s": 0.015079749980941415,
           "tree_count": 10,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:53:49.054680+00:00",
+      "finished_utc": "2026-12-23T09:53:22.341250+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.040352+00:00",
+          "finished_utc": "2026-12-23T09:53:22.328045+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0030264999950304627,
+          "seconds": 0.002980582998134196,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.037320+00:00"
+          "started_utc": "2026-12-23T09:53:22.325061+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.040673+00:00",
+          "finished_utc": "2026-12-23T09:53:22.328531+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0003060830058529973,
+          "seconds": 0.0004788330406881869,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.040363+00:00"
+          "started_utc": "2026-12-23T09:53:22.328049+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.040900+00:00",
+          "finished_utc": "2026-12-23T09:53:22.328760+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.00021641701459884644,
+          "seconds": 0.00021954200929030776,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.040682+00:00"
+          "started_utc": "2026-12-23T09:53:22.328539+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.043960+00:00",
+          "finished_utc": "2026-12-23T09:53:22.331463+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0030557080172002316,
+          "seconds": 0.002698791038710624,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.040903+00:00"
+          "started_utc": "2026-12-23T09:53:22.328762+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.046952+00:00",
+          "finished_utc": "2026-12-23T09:53:22.334473+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0029828340047970414,
+          "seconds": 0.0030036670505069196,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.043965+00:00"
+          "started_utc": "2026-12-23T09:53:22.331466+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.047285+00:00",
+          "finished_utc": "2026-12-23T09:53:22.335050+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.000316042045596987,
+          "seconds": 0.0005626669735647738,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.046965+00:00"
+          "started_utc": "2026-12-23T09:53:22.334484+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.051353+00:00",
+          "finished_utc": "2026-12-23T09:53:22.338288+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.004056709003634751,
+          "seconds": 0.0032246659975498915,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.047294+00:00"
+          "started_utc": "2026-12-23T09:53:22.335060+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.051573+00:00",
+          "finished_utc": "2026-12-23T09:53:22.338800+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.00021712499437853694,
+          "seconds": 0.0005014159833081067,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.051355+00:00"
+          "started_utc": "2026-12-23T09:53:22.338296+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.051780+00:00",
+          "finished_utc": "2026-12-23T09:53:22.339027+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.00020079099340364337,
+          "seconds": 0.0002196670393459499,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.051577+00:00"
+          "started_utc": "2026-12-23T09:53:22.338806+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:49.054676+00:00",
+          "finished_utc": "2026-12-23T09:53:22.341247+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0028915840084664524,
+          "seconds": 0.002216292021330446,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:49.051783+00:00"
+          "started_utc": "2026-12-23T09:53:22.339030+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:53:49.037305+00:00"
+      "started_utc": "2026-12-23T09:53:22.325046+00:00"
     },
     {
       "comparison": {
-        "max_abs_attribution_error": 2.384185791015625e-06,
-        "metal_speedup_vs_cpu": 360.4368771047179
+        "max_abs_attribution_error": 3.0994415283203125e-06,
+        "metal_speedup_vs_cpu": 87.05256215895908
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -342,33 +342,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "eb0107c2bb0791e1b1444578af723055005487d72e431bd83d7ed2c391722b50",
           "features": 14,
-          "fetch_s": 0.04168795904843137,
+          "fetch_s": 0.04152583301765844,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 1.5497207641601562e-06,
-          "mean_s": 0.5303019500104711,
-          "median_s": 0.5405053749564104,
+          "mean_s": 0.41175360840279607,
+          "median_s": 0.41229904198553413,
           "model": "adult-med",
           "model_json_sha256": "11ebf0be5a46a1729db1be0149fe7afce4d0b561cae91e2942bd62e9d8e623c7",
           "nthread": 16,
@@ -380,51 +380,51 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 18501.203620419983,
+          "rows_per_s": 24254.24020352407,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:53:50.707100+00:00",
+              "finished_utc": "2026-12-23T09:53:23.855668+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 0.4776357500231825,
-              "started_utc": "2026-12-23T00:53:50.229454+00:00"
+              "seconds": 0.4116493749897927,
+              "started_utc": "2026-12-23T09:53:23.444017+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:51.209351+00:00",
+              "finished_utc": "2026-12-23T09:53:24.266586+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 0.499410541029647,
-              "started_utc": "2026-12-23T00:53:50.709928+00:00"
+              "seconds": 0.4014623330440372,
+              "started_utc": "2026-12-23T09:53:23.865124+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:51.749885+00:00",
+              "finished_utc": "2026-12-23T09:53:24.678897+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 0.5405053749564104,
-              "started_utc": "2026-12-23T00:53:51.209369+00:00"
+              "seconds": 0.41229904198553413,
+              "started_utc": "2026-12-23T09:53:24.266598+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:52.306622+00:00",
+              "finished_utc": "2026-12-23T09:53:25.098893+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 0.5552171250456013,
-              "started_utc": "2026-12-23T00:53:51.751393+00:00"
+              "seconds": 0.4150632090168074,
+              "started_utc": "2026-12-23T09:53:24.683831+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:52.888552+00:00",
+              "finished_utc": "2026-12-23T09:53:25.526489+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 0.5787409589975141,
-              "started_utc": "2026-12-23T00:53:52.309801+00:00"
+              "seconds": 0.418294082977809,
+              "started_utc": "2026-12-23T09:53:25.108193+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.0002512920182198286,
+          "setup_s": 0.00027195800794288516,
           "size": "med",
-          "std_s": 0.03687606592148095,
+          "std_s": 0.005655969851369729,
           "training_rows": 48842,
-          "training_s": 0.16576462500961497,
+          "training_s": 0.1378984999610111,
           "tree_count": 100,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -437,38 +437,38 @@
           "device": "metal",
           "explain_matrix_sha256": "eb0107c2bb0791e1b1444578af723055005487d72e431bd83d7ed2c391722b50",
           "features": 14,
-          "fetch_s": 0.04168795904843137,
+          "fetch_s": 0.04152583301765844,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
-          "max_local_accuracy_error": 2.2649765014648438e-06,
-          "mean_s": 0.0014786334009841084,
-          "median_s": 0.0014995840028859675,
+          "max_local_accuracy_error": 2.384185791015625e-06,
+          "mean_s": 0.004724108392838389,
+          "median_s": 0.004736208007670939,
           "model": "adult-med",
           "model_json_sha256": "11ebf0be5a46a1729db1be0149fe7afce4d0b561cae91e2942bd62e9d8e623c7",
           "nthread": 16,
           "num_bins": 3006,
-          "output_sha256": "ebeb5111d738118e0ceacd515b60715858e8a7cf9c020bf3b4484d49caea2896",
+          "output_sha256": "c86cf35a869d4166a47b06c118a4cb6898894da0611f0e4319d17f294822ed1c",
           "output_shape": [
             10000,
             15
@@ -476,188 +476,188 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 6668516.055622679,
+          "rows_per_s": 2111393.7529356033,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:53:50.708614+00:00",
+              "finished_utc": "2026-12-23T09:53:23.860414+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.0014995840028859675,
-              "started_utc": "2026-12-23T00:53:50.707111+00:00"
+              "seconds": 0.004736208007670939,
+              "started_utc": "2026-12-23T09:53:23.855675+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:50.709921+00:00",
+              "finished_utc": "2026-12-23T09:53:23.865118+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.001292124972678721,
-              "started_utc": "2026-12-23T00:53:50.708626+00:00"
+              "seconds": 0.004692249989602715,
+              "started_utc": "2026-12-23T09:53:23.860424+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:51.751376+00:00",
+              "finished_utc": "2026-12-23T09:53:24.683824+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.0014762500068172812,
-              "started_utc": "2026-12-23T00:53:51.749896+00:00"
+              "seconds": 0.004913792014122009,
+              "started_utc": "2026-12-23T09:53:24.678907+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:52.308191+00:00",
+              "finished_utc": "2026-12-23T09:53:25.103745+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.0015494159888476133,
-              "started_utc": "2026-12-23T00:53:52.306635+00:00"
+              "seconds": 0.004847624979447573,
+              "started_utc": "2026-12-23T09:53:25.098896+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:52.309795+00:00",
+              "finished_utc": "2026-12-23T09:53:25.108187+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.0015757920336909592,
-              "started_utc": "2026-12-23T00:53:52.308216+00:00"
+              "seconds": 0.004430666973348707,
+              "started_utc": "2026-12-23T09:53:25.103754+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.11965166695881635,
+          "setup_s": 0.12812341703101993,
           "size": "med",
-          "std_s": 9.967946305119227e-05,
+          "std_s": 0.00016643644346043594,
           "storage_mode": "shared",
           "training_rows": 48842,
-          "training_s": 0.16576462500961497,
+          "training_s": 0.1378984999610111,
           "tree_count": 100,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:53:52.888564+00:00",
+      "finished_utc": "2026-12-23T09:53:25.526503+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:50.707100+00:00",
+          "finished_utc": "2026-12-23T09:53:23.855668+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.4776357500231825,
+          "seconds": 0.4116493749897927,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:50.229454+00:00"
+          "started_utc": "2026-12-23T09:53:23.444017+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:50.708614+00:00",
+          "finished_utc": "2026-12-23T09:53:23.860414+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0014995840028859675,
+          "seconds": 0.004736208007670939,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:50.707111+00:00"
+          "started_utc": "2026-12-23T09:53:23.855675+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:50.709921+00:00",
+          "finished_utc": "2026-12-23T09:53:23.865118+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.001292124972678721,
+          "seconds": 0.004692249989602715,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:50.708626+00:00"
+          "started_utc": "2026-12-23T09:53:23.860424+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:51.209351+00:00",
+          "finished_utc": "2026-12-23T09:53:24.266586+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.499410541029647,
+          "seconds": 0.4014623330440372,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:50.709928+00:00"
+          "started_utc": "2026-12-23T09:53:23.865124+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:51.749885+00:00",
+          "finished_utc": "2026-12-23T09:53:24.678897+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.5405053749564104,
+          "seconds": 0.41229904198553413,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:51.209369+00:00"
+          "started_utc": "2026-12-23T09:53:24.266598+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:51.751376+00:00",
+          "finished_utc": "2026-12-23T09:53:24.683824+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0014762500068172812,
+          "seconds": 0.004913792014122009,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:51.749896+00:00"
+          "started_utc": "2026-12-23T09:53:24.678907+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:52.306622+00:00",
+          "finished_utc": "2026-12-23T09:53:25.098893+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.5552171250456013,
+          "seconds": 0.4150632090168074,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:51.751393+00:00"
+          "started_utc": "2026-12-23T09:53:24.683831+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:52.308191+00:00",
+          "finished_utc": "2026-12-23T09:53:25.103745+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0015494159888476133,
+          "seconds": 0.004847624979447573,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:52.306635+00:00"
+          "started_utc": "2026-12-23T09:53:25.098896+00:00"
         },
         {
           "dataset": "adult",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:52.309795+00:00",
+          "finished_utc": "2026-12-23T09:53:25.108187+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0015757920336909592,
+          "seconds": 0.004430666973348707,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:52.308216+00:00"
+          "started_utc": "2026-12-23T09:53:25.103754+00:00"
         },
         {
           "dataset": "adult",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:52.888552+00:00",
+          "finished_utc": "2026-12-23T09:53:25.526489+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.5787409589975141,
+          "seconds": 0.418294082977809,
           "size": "med",
-          "started_utc": "2026-12-23T00:53:52.309801+00:00"
+          "started_utc": "2026-12-23T09:53:25.108193+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:53:50.229439+00:00"
+      "started_utc": "2026-12-23T09:53:23.444001+00:00"
     },
     {
       "comparison": {
         "max_abs_attribution_error": 2.384185791015625e-07,
-        "metal_speedup_vs_cpu": 29.429496073231217
+        "metal_speedup_vs_cpu": 22.40437306331053
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -669,33 +669,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "86dabf0f6ba01266c5714ac69a86ae79e775d75089591ded2a4b0e55cf1ae422",
           "features": 54,
-          "fetch_s": 0.1559869580087252,
+          "fetch_s": 0.10765270900446922,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 4.76837158203125e-07,
-          "mean_s": 0.021322766796220093,
-          "median_s": 0.021683416969608516,
+          "mean_s": 0.01738915020832792,
+          "median_s": 0.01710945798549801,
           "model": "covtype-small",
           "model_json_sha256": "99d12b4709cd65200f75cb9d3b6e3561d0e8e3098c2927a5e6c390f9a3634309",
           "nthread": 16,
@@ -708,51 +708,51 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 461181.9259859276,
+          "rows_per_s": 584472.0509834974,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:53:53.699678+00:00",
+              "finished_utc": "2026-12-23T09:53:26.190828+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 0.020447124959900975,
-              "started_utc": "2026-12-23T00:53:53.679226+00:00"
+              "seconds": 0.016824959020595998,
+              "started_utc": "2026-12-23T09:53:26.173998+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.723399+00:00",
+              "finished_utc": "2026-12-23T09:53:26.209867+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 0.02216962503734976,
-              "started_utc": "2026-12-23T00:53:53.701226+00:00"
+              "seconds": 0.017842874978668988,
+              "started_utc": "2026-12-23T09:53:26.192022+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.745097+00:00",
+              "finished_utc": "2026-12-23T09:53:26.228385+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 0.021683416969608516,
-              "started_utc": "2026-12-23T00:53:53.723410+00:00"
+              "seconds": 0.01849904202390462,
+              "started_utc": "2026-12-23T09:53:26.209880+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.766194+00:00",
+              "finished_utc": "2026-12-23T09:53:26.246031+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 0.020333042019046843,
-              "started_utc": "2026-12-23T00:53:53.745857+00:00"
+              "seconds": 0.016669417032971978,
+              "started_utc": "2026-12-23T09:53:26.229359+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.789451+00:00",
+              "finished_utc": "2026-12-23T09:53:26.264767+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 0.021980624995194376,
-              "started_utc": "2026-12-23T00:53:53.767468+00:00"
+              "seconds": 0.01710945798549801,
+              "started_utc": "2026-12-23T09:53:26.247656+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.0009232090087607503,
+          "setup_s": 0.0006556670414283872,
           "size": "small",
-          "std_s": 0.0007779869662346505,
+          "std_s": 0.0006858981395278808,
           "training_rows": 581012,
-          "training_s": 0.5096599999815226,
+          "training_s": 0.4393250420107506,
           "tree_count": 70,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -765,38 +765,38 @@
           "device": "metal",
           "explain_matrix_sha256": "86dabf0f6ba01266c5714ac69a86ae79e775d75089591ded2a4b0e55cf1ae422",
           "features": 54,
-          "fetch_s": 0.1559869580087252,
+          "fetch_s": 0.10765270900446922,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 7.152557373046875e-07,
-          "mean_s": 0.0007008748012594879,
-          "median_s": 0.0007367919897660613,
+          "mean_s": 0.0007367164012975991,
+          "median_s": 0.0007636660011485219,
           "model": "covtype-small",
           "model_json_sha256": "99d12b4709cd65200f75cb9d3b6e3561d0e8e3098c2927a5e6c390f9a3634309",
           "nthread": 16,
           "num_bins": 58,
-          "output_sha256": "93363b5ccf461d84717255e477580eda6dadba4f9c497d6c01c566650ddfe8c1",
+          "output_sha256": "d815fb66d028f0bbd349651868f32fc86847d9f149ab47995dfa8058d997074c",
           "output_shape": [
             10000,
             7,
@@ -805,188 +805,188 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 13572351.679848064,
+          "rows_per_s": 13094729.875312526,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:53:53.700693+00:00",
+              "finished_utc": "2026-12-23T09:53:26.191452+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.0010020830086432397,
-              "started_utc": "2026-12-23T00:53:53.699686+00:00"
+              "seconds": 0.0006104999920353293,
+              "started_utc": "2026-12-23T09:53:26.190837+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.701222+00:00",
+              "finished_utc": "2026-12-23T09:53:26.192016+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.0005104999872855842,
-              "started_utc": "2026-12-23T00:53:53.700709+00:00"
+              "seconds": 0.0005437079817056656,
+              "started_utc": "2026-12-23T09:53:26.191469+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.745846+00:00",
+              "finished_utc": "2026-12-23T09:53:26.229345+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.0007367919897660613,
-              "started_utc": "2026-12-23T00:53:53.745106+00:00"
+              "seconds": 0.0009373750071972609,
+              "started_utc": "2026-12-23T09:53:26.228403+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.766983+00:00",
+              "finished_utc": "2026-12-23T09:53:26.246869+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.0007820830214768648,
-              "started_utc": "2026-12-23T00:53:53.766199+00:00"
+              "seconds": 0.0008283330244012177,
+              "started_utc": "2026-12-23T09:53:26.246037+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:53:53.767465+00:00",
+              "finished_utc": "2026-12-23T09:53:26.247653+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.00047291599912568927,
-              "started_utc": "2026-12-23T00:53:53.766990+00:00"
+              "seconds": 0.0007636660011485219,
+              "started_utc": "2026-12-23T09:53:26.246887+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.00538087502354756,
+          "setup_s": 0.00609808397712186,
           "size": "small",
-          "std_s": 0.00019329717479689082,
+          "std_s": 0.00014322471482468922,
           "storage_mode": "shared",
           "training_rows": 581012,
-          "training_s": 0.5096599999815226,
+          "training_s": 0.4393250420107506,
           "tree_count": 70,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:53:53.789456+00:00",
+      "finished_utc": "2026-12-23T09:53:26.264773+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.699678+00:00",
+          "finished_utc": "2026-12-23T09:53:26.190828+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.020447124959900975,
+          "seconds": 0.016824959020595998,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.679226+00:00"
+          "started_utc": "2026-12-23T09:53:26.173998+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.700693+00:00",
+          "finished_utc": "2026-12-23T09:53:26.191452+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0010020830086432397,
+          "seconds": 0.0006104999920353293,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.699686+00:00"
+          "started_utc": "2026-12-23T09:53:26.190837+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.701222+00:00",
+          "finished_utc": "2026-12-23T09:53:26.192016+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0005104999872855842,
+          "seconds": 0.0005437079817056656,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.700709+00:00"
+          "started_utc": "2026-12-23T09:53:26.191469+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.723399+00:00",
+          "finished_utc": "2026-12-23T09:53:26.209867+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.02216962503734976,
+          "seconds": 0.017842874978668988,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.701226+00:00"
+          "started_utc": "2026-12-23T09:53:26.192022+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.745097+00:00",
+          "finished_utc": "2026-12-23T09:53:26.228385+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.021683416969608516,
+          "seconds": 0.01849904202390462,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.723410+00:00"
+          "started_utc": "2026-12-23T09:53:26.209880+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.745846+00:00",
+          "finished_utc": "2026-12-23T09:53:26.229345+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0007367919897660613,
+          "seconds": 0.0009373750071972609,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.745106+00:00"
+          "started_utc": "2026-12-23T09:53:26.228403+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.766194+00:00",
+          "finished_utc": "2026-12-23T09:53:26.246031+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.020333042019046843,
+          "seconds": 0.016669417032971978,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.745857+00:00"
+          "started_utc": "2026-12-23T09:53:26.229359+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.766983+00:00",
+          "finished_utc": "2026-12-23T09:53:26.246869+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0007820830214768648,
+          "seconds": 0.0008283330244012177,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.766199+00:00"
+          "started_utc": "2026-12-23T09:53:26.246037+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.767465+00:00",
+          "finished_utc": "2026-12-23T09:53:26.247653+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.00047291599912568927,
+          "seconds": 0.0007636660011485219,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.766990+00:00"
+          "started_utc": "2026-12-23T09:53:26.246887+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:53:53.789451+00:00",
+          "finished_utc": "2026-12-23T09:53:26.264767+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.021980624995194376,
+          "seconds": 0.01710945798549801,
           "size": "small",
-          "started_utc": "2026-12-23T00:53:53.767468+00:00"
+          "started_utc": "2026-12-23T09:53:26.247656+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:53:53.679210+00:00"
+      "started_utc": "2026-12-23T09:53:26.173983+00:00"
     },
     {
       "comparison": {
-        "max_abs_attribution_error": 4.76837158203125e-06,
-        "metal_speedup_vs_cpu": 272.9929605967376
+        "max_abs_attribution_error": 3.814697265625e-06,
+        "metal_speedup_vs_cpu": 110.52994375968656
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -998,33 +998,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "86dabf0f6ba01266c5714ac69a86ae79e775d75089591ded2a4b0e55cf1ae422",
           "features": 54,
-          "fetch_s": 0.12278754101134837,
+          "fetch_s": 0.08824162505334243,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 2.86102294921875e-06,
-          "mean_s": 3.859586666605901,
-          "median_s": 3.8503836250165477,
+          "mean_s": 2.9396240498055706,
+          "median_s": 2.919551750004757,
           "model": "covtype-med",
           "model_json_sha256": "fe2bed42abedfe41e4f2698690c99fd1c1d7f611695381a42db27a3d9310ccf4",
           "nthread": 16,
@@ -1037,51 +1037,51 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 2597.1438105617394,
+          "rows_per_s": 3425.1833350731686,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:13.264670+00:00",
+              "finished_utc": "2026-12-23T09:53:40.549139+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 3.836645208997652,
-              "started_utc": "2026-12-23T00:54:09.427981+00:00"
+              "seconds": 2.7541962080285884,
+              "started_utc": "2026-12-23T09:53:37.794961+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:17.158010+00:00",
+              "finished_utc": "2026-12-23T09:53:43.339519+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 3.868936791026499,
-              "started_utc": "2026-12-23T00:54:13.289030+00:00"
+              "seconds": 2.7533312079613097,
+              "started_utc": "2026-12-23T09:53:40.586207+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:21.073474+00:00",
+              "finished_utc": "2026-12-23T09:53:46.259064+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 3.9154063329915516,
-              "started_utc": "2026-12-23T00:54:17.158024+00:00"
+              "seconds": 2.919551750004757,
+              "started_utc": "2026-12-23T09:53:43.339534+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:24.939334+00:00",
+              "finished_utc": "2026-12-23T09:53:49.459052+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 3.8503836250165477,
-              "started_utc": "2026-12-23T00:54:21.088906+00:00"
+              "seconds": 3.1671618330292404,
+              "started_utc": "2026-12-23T09:53:46.291913+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.789739+00:00",
+              "finished_utc": "2026-12-23T09:53:52.607204+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 3.8265613749972545,
-              "started_utc": "2026-12-23T00:54:24.963134+00:00"
+              "seconds": 3.1038792500039563,
+              "started_utc": "2026-12-23T09:53:49.503348+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.001127124996855855,
+          "setup_s": 0.001059041009284556,
           "size": "med",
-          "std_s": 0.03132071621022926,
+          "std_s": 0.1721886280997253,
           "training_rows": 581012,
-          "training_s": 6.420585834013764,
+          "training_s": 4.938458541990258,
           "tree_count": 700,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -1094,38 +1094,38 @@
           "device": "metal",
           "explain_matrix_sha256": "86dabf0f6ba01266c5714ac69a86ae79e775d75089591ded2a4b0e55cf1ae422",
           "features": 54,
-          "fetch_s": 0.12278754101134837,
+          "fetch_s": 0.08824162505334243,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
-          "max_local_accuracy_error": 4.291534423828125e-06,
-          "mean_s": 0.01268525798805058,
-          "median_s": 0.014104333007708192,
+          "max_local_accuracy_error": 5.245208740234375e-06,
+          "mean_s": 0.022816516598686575,
+          "median_s": 0.026414124993607402,
           "model": "covtype-med",
           "model_json_sha256": "fe2bed42abedfe41e4f2698690c99fd1c1d7f611695381a42db27a3d9310ccf4",
           "nthread": 16,
           "num_bins": 22631,
-          "output_sha256": "f344b1e91e106f73fc8b67ad70eb77d4bd89e8a7f5a7715d4647a35e88368c3b",
+          "output_sha256": "f3a59113cbce06c7f99d5d40cb235bf25f148443c31a9fd9d4b94b2dc533be3b",
           "output_shape": [
             10000,
             7,
@@ -1134,188 +1134,188 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 709001.9779407418,
+          "rows_per_s": 378585.321392253,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:13.279175+00:00",
+              "finished_utc": "2026-12-23T09:53:40.575568+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.014487665961496532,
-              "started_utc": "2026-12-23T00:54:13.264681+00:00"
+              "seconds": 0.026414124993607402,
+              "started_utc": "2026-12-23T09:53:40.549149+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:13.289015+00:00",
+              "finished_utc": "2026-12-23T09:53:40.586199+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.009805790963582695,
-              "started_utc": "2026-12-23T00:54:13.279204+00:00"
+              "seconds": 0.010606875002849847,
+              "started_utc": "2026-12-23T09:53:40.575588+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:21.088880+00:00",
+              "finished_utc": "2026-12-23T09:53:46.291890+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.015383583027869463,
-              "started_utc": "2026-12-23T00:54:21.073486+00:00"
+              "seconds": 0.03281000000424683,
+              "started_utc": "2026-12-23T09:53:46.259074+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:24.953455+00:00",
+              "finished_utc": "2026-12-23T09:53:49.492276+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.014104333007708192,
-              "started_utc": "2026-12-23T00:54:24.939347+00:00"
+              "seconds": 0.033213207963854074,
+              "started_utc": "2026-12-23T09:53:49.459059+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:24.963122+00:00",
+              "finished_utc": "2026-12-23T09:53:49.503339+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.009644916979596019,
-              "started_utc": "2026-12-23T00:54:24.953473+00:00"
+              "seconds": 0.011038375028874725,
+              "started_utc": "2026-12-23T09:53:49.492297+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 1.0673913750215434,
+          "setup_s": 0.9579247499932535,
           "size": "med",
-          "std_s": 0.002452688737991831,
+          "std_s": 0.01008666104139797,
           "storage_mode": "shared",
           "training_rows": 581012,
-          "training_s": 6.420585834013764,
+          "training_s": 4.938458541990258,
           "tree_count": 700,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:54:28.789750+00:00",
+      "finished_utc": "2026-12-23T09:53:52.607213+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:13.264670+00:00",
+          "finished_utc": "2026-12-23T09:53:40.549139+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 3.836645208997652,
+          "seconds": 2.7541962080285884,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:09.427981+00:00"
+          "started_utc": "2026-12-23T09:53:37.794961+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:13.279175+00:00",
+          "finished_utc": "2026-12-23T09:53:40.575568+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.014487665961496532,
+          "seconds": 0.026414124993607402,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:13.264681+00:00"
+          "started_utc": "2026-12-23T09:53:40.549149+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:13.289015+00:00",
+          "finished_utc": "2026-12-23T09:53:40.586199+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.009805790963582695,
+          "seconds": 0.010606875002849847,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:13.279204+00:00"
+          "started_utc": "2026-12-23T09:53:40.575588+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:17.158010+00:00",
+          "finished_utc": "2026-12-23T09:53:43.339519+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 3.868936791026499,
+          "seconds": 2.7533312079613097,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:13.289030+00:00"
+          "started_utc": "2026-12-23T09:53:40.586207+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:21.073474+00:00",
+          "finished_utc": "2026-12-23T09:53:46.259064+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 3.9154063329915516,
+          "seconds": 2.919551750004757,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:17.158024+00:00"
+          "started_utc": "2026-12-23T09:53:43.339534+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:21.088880+00:00",
+          "finished_utc": "2026-12-23T09:53:46.291890+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.015383583027869463,
+          "seconds": 0.03281000000424683,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:21.073486+00:00"
+          "started_utc": "2026-12-23T09:53:46.259074+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:24.939334+00:00",
+          "finished_utc": "2026-12-23T09:53:49.459052+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 3.8503836250165477,
+          "seconds": 3.1671618330292404,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:21.088906+00:00"
+          "started_utc": "2026-12-23T09:53:46.291913+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:24.953455+00:00",
+          "finished_utc": "2026-12-23T09:53:49.492276+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.014104333007708192,
+          "seconds": 0.033213207963854074,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:24.939347+00:00"
+          "started_utc": "2026-12-23T09:53:49.459059+00:00"
         },
         {
           "dataset": "covtype",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:24.963122+00:00",
+          "finished_utc": "2026-12-23T09:53:49.503339+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.009644916979596019,
+          "seconds": 0.011038375028874725,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:24.953473+00:00"
+          "started_utc": "2026-12-23T09:53:49.492297+00:00"
         },
         {
           "dataset": "covtype",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.789739+00:00",
+          "finished_utc": "2026-12-23T09:53:52.607204+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 3.8265613749972545,
+          "seconds": 3.1038792500039563,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:24.963134+00:00"
+          "started_utc": "2026-12-23T09:53:49.503348+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:54:09.427961+00:00"
+      "started_utc": "2026-12-23T09:53:37.794943+00:00"
     },
     {
       "comparison": {
         "max_abs_attribution_error": 5.960464477539063e-08,
-        "metal_speedup_vs_cpu": 15.858110954362719
+        "metal_speedup_vs_cpu": 7.041209516411419
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -1327,33 +1327,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "c361acdc596875b435d67cbb84272fbdbb60ff2d57c70a66f187716153771b61",
           "features": 8,
-          "fetch_s": 0.0027942080050706863,
+          "fetch_s": 0.002394125040154904,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 2.384185791015625e-07,
-          "mean_s": 0.003693691804073751,
-          "median_s": 0.003692292026244104,
+          "mean_s": 0.003246533393394202,
+          "median_s": 0.0032527500297874212,
           "model": "cal_housing-small",
           "model_json_sha256": "a1d75efbd25e305ce6dd5987cd9152a83266447aa76bb1eb216c0a978226b028",
           "nthread": 16,
@@ -1365,51 +1365,51 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 2708344.8245485234,
+          "rows_per_s": 3074321.6996153668,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:28.866088+00:00",
+              "finished_utc": "2026-12-23T09:53:52.679725+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 0.0033989169751293957,
-              "started_utc": "2026-12-23T00:54:28.862686+00:00"
+              "seconds": 0.0033406250295229256,
+              "started_utc": "2026-12-23T09:53:52.676381+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.869816+00:00",
+              "finished_utc": "2026-12-23T09:53:52.684052+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 0.0032176669919863343,
-              "started_utc": "2026-12-23T00:54:28.866597+00:00"
+              "seconds": 0.0036049169721081853,
+              "started_utc": "2026-12-23T09:53:52.680445+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.874232+00:00",
+              "finished_utc": "2026-12-23T09:53:52.687313+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 0.004408375010825694,
-              "started_utc": "2026-12-23T00:54:28.869822+00:00"
+              "seconds": 0.0032527500297874212,
+              "started_utc": "2026-12-23T09:53:52.684058+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.878174+00:00",
+              "finished_utc": "2026-12-23T09:53:52.691001+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 0.003692292026244104,
-              "started_utc": "2026-12-23T00:54:28.874480+00:00"
+              "seconds": 0.0032000839710235596,
+              "started_utc": "2026-12-23T09:53:52.687799+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.882412+00:00",
+              "finished_utc": "2026-12-23T09:53:52.694552+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 0.0037512080161832273,
-              "started_utc": "2026-12-23T00:54:28.878658+00:00"
+              "seconds": 0.0028342909645289183,
+              "started_utc": "2026-12-23T09:53:52.691716+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.00026233401149511337,
+          "setup_s": 0.00029745796928182244,
           "size": "small",
-          "std_s": 0.0004068350971950844,
+          "std_s": 0.00024876978958249024,
           "training_rows": 20640,
-          "training_s": 0.011065333965234458,
+          "training_s": 0.0077664999989792705,
           "tree_count": 10,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -1422,38 +1422,38 @@
           "device": "metal",
           "explain_matrix_sha256": "c361acdc596875b435d67cbb84272fbdbb60ff2d57c70a66f187716153771b61",
           "features": 8,
-          "fetch_s": 0.0027942080050706863,
+          "fetch_s": 0.002394125040154904,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 4.76837158203125e-07,
-          "mean_s": 0.00023510840255767108,
-          "median_s": 0.00023283303016796708,
+          "mean_s": 0.00037294159410521387,
+          "median_s": 0.00046195898903533816,
           "model": "cal_housing-small",
           "model_json_sha256": "a1d75efbd25e305ce6dd5987cd9152a83266447aa76bb1eb216c0a978226b028",
           "nthread": 16,
           "num_bins": 7,
-          "output_sha256": "968f1705af184ff14f630330a38fc05a4e7870343b02ab6148db6e3dc7d4609f",
+          "output_sha256": "b5180088aec8185453108cb7c422eb1c97f4cc83b18c152d276ef7318b95868a",
           "output_shape": [
             10000,
             9
@@ -1461,188 +1461,188 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 42949232.73036452,
+          "rows_per_s": 21646943.207841847,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:28.866341+00:00",
+              "finished_utc": "2026-12-23T09:53:52.680216+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.0002470000181347132,
-              "started_utc": "2026-12-23T00:54:28.866092+00:00"
+              "seconds": 0.00048349995631724596,
+              "started_utc": "2026-12-23T09:53:52.679730+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.866594+00:00",
+              "finished_utc": "2026-12-23T09:53:52.680439+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.0002399589866399765,
-              "started_utc": "2026-12-23T00:54:28.866351+00:00"
+              "seconds": 0.0002146660117432475,
+              "started_utc": "2026-12-23T09:53:52.680222+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.874473+00:00",
+              "finished_utc": "2026-12-23T09:53:52.687795+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.00023283303016796708,
-              "started_utc": "2026-12-23T00:54:28.874238+00:00"
+              "seconds": 0.00047520798398181796,
+              "started_utc": "2026-12-23T09:53:52.687318+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.878406+00:00",
+              "finished_utc": "2026-12-23T09:53:52.691467+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.00022574997274205089,
-              "started_utc": "2026-12-23T00:54:28.878177+00:00"
+              "seconds": 0.00046195898903533816,
+              "started_utc": "2026-12-23T09:53:52.691003+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:28.878651+00:00",
+              "finished_utc": "2026-12-23T09:53:52.691709+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.0002300000051036477,
-              "started_utc": "2026-12-23T00:54:28.878417+00:00"
+              "seconds": 0.0002293750294484198,
+              "started_utc": "2026-12-23T09:53:52.691477+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.002193166990764439,
+          "setup_s": 0.004393249982967973,
           "size": "small",
-          "std_s": 7.533816292499488e-06,
+          "std_s": 0.0001235056120287003,
           "storage_mode": "shared",
           "training_rows": 20640,
-          "training_s": 0.011065333965234458,
+          "training_s": 0.0077664999989792705,
           "tree_count": 10,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:54:28.882416+00:00",
+      "finished_utc": "2026-12-23T09:53:52.694556+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.866088+00:00",
+          "finished_utc": "2026-12-23T09:53:52.679725+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0033989169751293957,
+          "seconds": 0.0033406250295229256,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.862686+00:00"
+          "started_utc": "2026-12-23T09:53:52.676381+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.866341+00:00",
+          "finished_utc": "2026-12-23T09:53:52.680216+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0002470000181347132,
+          "seconds": 0.00048349995631724596,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.866092+00:00"
+          "started_utc": "2026-12-23T09:53:52.679730+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.866594+00:00",
+          "finished_utc": "2026-12-23T09:53:52.680439+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0002399589866399765,
+          "seconds": 0.0002146660117432475,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.866351+00:00"
+          "started_utc": "2026-12-23T09:53:52.680222+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.869816+00:00",
+          "finished_utc": "2026-12-23T09:53:52.684052+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0032176669919863343,
+          "seconds": 0.0036049169721081853,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.866597+00:00"
+          "started_utc": "2026-12-23T09:53:52.680445+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.874232+00:00",
+          "finished_utc": "2026-12-23T09:53:52.687313+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.004408375010825694,
+          "seconds": 0.0032527500297874212,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.869822+00:00"
+          "started_utc": "2026-12-23T09:53:52.684058+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.874473+00:00",
+          "finished_utc": "2026-12-23T09:53:52.687795+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.00023283303016796708,
+          "seconds": 0.00047520798398181796,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.874238+00:00"
+          "started_utc": "2026-12-23T09:53:52.687318+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.878174+00:00",
+          "finished_utc": "2026-12-23T09:53:52.691001+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.003692292026244104,
+          "seconds": 0.0032000839710235596,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.874480+00:00"
+          "started_utc": "2026-12-23T09:53:52.687799+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.878406+00:00",
+          "finished_utc": "2026-12-23T09:53:52.691467+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.00022574997274205089,
+          "seconds": 0.00046195898903533816,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.878177+00:00"
+          "started_utc": "2026-12-23T09:53:52.691003+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.878651+00:00",
+          "finished_utc": "2026-12-23T09:53:52.691709+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0002300000051036477,
+          "seconds": 0.0002293750294484198,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.878417+00:00"
+          "started_utc": "2026-12-23T09:53:52.691477+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:28.882412+00:00",
+          "finished_utc": "2026-12-23T09:53:52.694552+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0037512080161832273,
+          "seconds": 0.0028342909645289183,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:28.878658+00:00"
+          "started_utc": "2026-12-23T09:53:52.691716+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:54:28.862671+00:00"
+      "started_utc": "2026-12-23T09:53:52.676369+00:00"
     },
     {
       "comparison": {
-        "max_abs_attribution_error": 2.5033950805664062e-06,
-        "metal_speedup_vs_cpu": 450.4108160975792
+        "max_abs_attribution_error": 1.9073486328125e-06,
+        "metal_speedup_vs_cpu": 147.70041530908077
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -1654,33 +1654,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "c361acdc596875b435d67cbb84272fbdbb60ff2d57c70a66f187716153771b61",
           "features": 8,
-          "fetch_s": 0.0027004160219803452,
+          "fetch_s": 0.002255083993077278,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 2.86102294921875e-06,
-          "mean_s": 1.0103292584070005,
-          "median_s": 0.9775230000377633,
+          "mean_s": 0.9769965751911514,
+          "median_s": 1.0211637500324287,
           "model": "cal_housing-med",
           "model_json_sha256": "7d92bcf68ec8f002b77d0753800ee45eca4a43908815741b456aa0552e8dc710",
           "nthread": 16,
@@ -1692,51 +1692,51 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 10229.938323306647,
+          "rows_per_s": 9792.748714084724,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:32.696219+00:00",
+              "finished_utc": "2026-12-23T09:53:56.189991+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 1.1729338330333121,
-              "started_utc": "2026-12-23T00:54:31.523268+00:00"
+              "seconds": 1.0325238749501295,
+              "started_utc": "2026-12-23T09:53:55.157471+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:33.655723+00:00",
+              "finished_utc": "2026-12-23T09:53:57.226502+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 0.9532065840321593,
-              "started_utc": "2026-12-23T00:54:32.702503+00:00"
+              "seconds": 1.0211637500324287,
+              "started_utc": "2026-12-23T09:53:56.205344+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:34.633605+00:00",
+              "finished_utc": "2026-12-23T09:53:58.013971+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 0.9778464579721913,
-              "started_utc": "2026-12-23T00:54:33.655744+00:00"
+              "seconds": 0.7874586669495329,
+              "started_utc": "2026-12-23T09:53:57.226517+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:35.617067+00:00",
+              "finished_utc": "2026-12-23T09:53:59.046534+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 0.9775230000377633,
-              "started_utc": "2026-12-23T00:54:34.639528+00:00"
+              "seconds": 1.0227671670145355,
+              "started_utc": "2026-12-23T09:53:58.023772+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:36.591459+00:00",
+              "finished_utc": "2026-12-23T09:54:00.081016+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 0.9701364169595763,
-              "started_utc": "2026-12-23T00:54:35.621308+00:00"
+              "seconds": 1.0210694170091301,
+              "started_utc": "2026-12-23T09:53:59.059953+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.00025800004368647933,
+          "setup_s": 0.00022370798978954554,
           "size": "med",
-          "std_s": 0.08179253637469919,
+          "std_s": 0.09486411489532484,
           "training_rows": 20640,
-          "training_s": 0.225081583019346,
+          "training_s": 0.14526095800101757,
           "tree_count": 100,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -1749,38 +1749,38 @@
           "device": "metal",
           "explain_matrix_sha256": "c361acdc596875b435d67cbb84272fbdbb60ff2d57c70a66f187716153771b61",
           "features": 8,
-          "fetch_s": 0.0027004160219803452,
+          "fetch_s": 0.002255083993077278,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
-          "max_local_accuracy_error": 3.0994415283203125e-06,
-          "mean_s": 0.003265233593992889,
-          "median_s": 0.0021702920203097165,
+          "max_local_accuracy_error": 3.337860107421875e-06,
+          "mean_s": 0.007692733209114522,
+          "median_s": 0.0069137500249780715,
           "model": "cal_housing-med",
           "model_json_sha256": "7d92bcf68ec8f002b77d0753800ee45eca4a43908815741b456aa0552e8dc710",
           "nthread": 16,
           "num_bins": 4484,
-          "output_sha256": "ae92c3810deb3b8693e1fea8471089ce7a03b12245257cf81a2f49b47a0135b3",
+          "output_sha256": "83fc8ac660497fe016802e5911e07077b299497e6304804b37105dad621f6f96",
           "output_shape": [
             10000,
             9
@@ -1788,188 +1788,188 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 4607674.868828448,
+          "rows_per_s": 1446393.0520877803,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:32.700583+00:00",
+              "finished_utc": "2026-12-23T09:53:56.198659+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.004347292007878423,
-              "started_utc": "2026-12-23T00:54:32.696232+00:00"
+              "seconds": 0.00865550001617521,
+              "started_utc": "2026-12-23T09:53:56.189999+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:32.702500+00:00",
+              "finished_utc": "2026-12-23T09:53:56.205338+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.0018969589727930725,
-              "started_utc": "2026-12-23T00:54:32.700599+00:00"
+              "seconds": 0.0066564580192789435,
+              "started_utc": "2026-12-23T09:53:56.198678+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:34.639511+00:00",
+              "finished_utc": "2026-12-23T09:53:58.023750+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.005890832981094718,
-              "started_utc": "2026-12-23T00:54:34.633616+00:00"
+              "seconds": 0.009768749994691461,
+              "started_utc": "2026-12-23T09:53:58.013977+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:35.619253+00:00",
+              "finished_utc": "2026-12-23T09:53:59.053459+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.0021702920203097165,
-              "started_utc": "2026-12-23T00:54:35.617077+00:00"
+              "seconds": 0.0069137500249780715,
+              "started_utc": "2026-12-23T09:53:59.046540+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:35.621303+00:00",
+              "finished_utc": "2026-12-23T09:53:59.059950+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.002020791987888515,
-              "started_utc": "2026-12-23T00:54:35.619279+00:00"
+              "seconds": 0.006469207990448922,
+              "started_utc": "2026-12-23T09:53:59.053478+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.23452054196968675,
+          "setup_s": 0.21910708397626877,
           "size": "med",
-          "std_s": 0.0015927542153397615,
+          "std_s": 0.0012972633232865155,
           "storage_mode": "shared",
           "training_rows": 20640,
-          "training_s": 0.225081583019346,
+          "training_s": 0.14526095800101757,
           "tree_count": 100,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:54:36.591471+00:00",
+      "finished_utc": "2026-12-23T09:54:00.081022+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:32.696219+00:00",
+          "finished_utc": "2026-12-23T09:53:56.189991+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 1.1729338330333121,
+          "seconds": 1.0325238749501295,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:31.523268+00:00"
+          "started_utc": "2026-12-23T09:53:55.157471+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:32.700583+00:00",
+          "finished_utc": "2026-12-23T09:53:56.198659+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.004347292007878423,
+          "seconds": 0.00865550001617521,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:32.696232+00:00"
+          "started_utc": "2026-12-23T09:53:56.189999+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:32.702500+00:00",
+          "finished_utc": "2026-12-23T09:53:56.205338+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0018969589727930725,
+          "seconds": 0.0066564580192789435,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:32.700599+00:00"
+          "started_utc": "2026-12-23T09:53:56.198678+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:33.655723+00:00",
+          "finished_utc": "2026-12-23T09:53:57.226502+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.9532065840321593,
+          "seconds": 1.0211637500324287,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:32.702503+00:00"
+          "started_utc": "2026-12-23T09:53:56.205344+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:34.633605+00:00",
+          "finished_utc": "2026-12-23T09:53:58.013971+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.9778464579721913,
+          "seconds": 0.7874586669495329,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:33.655744+00:00"
+          "started_utc": "2026-12-23T09:53:57.226517+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:34.639511+00:00",
+          "finished_utc": "2026-12-23T09:53:58.023750+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.005890832981094718,
+          "seconds": 0.009768749994691461,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:34.633616+00:00"
+          "started_utc": "2026-12-23T09:53:58.013977+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:35.617067+00:00",
+          "finished_utc": "2026-12-23T09:53:59.046534+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.9775230000377633,
+          "seconds": 1.0227671670145355,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:34.639528+00:00"
+          "started_utc": "2026-12-23T09:53:58.023772+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:35.619253+00:00",
+          "finished_utc": "2026-12-23T09:53:59.053459+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0021702920203097165,
+          "seconds": 0.0069137500249780715,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:35.617077+00:00"
+          "started_utc": "2026-12-23T09:53:59.046540+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:35.621303+00:00",
+          "finished_utc": "2026-12-23T09:53:59.059950+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.002020791987888515,
+          "seconds": 0.006469207990448922,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:35.619279+00:00"
+          "started_utc": "2026-12-23T09:53:59.053478+00:00"
         },
         {
           "dataset": "cal_housing",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:36.591459+00:00",
+          "finished_utc": "2026-12-23T09:54:00.081016+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.9701364169595763,
+          "seconds": 1.0210694170091301,
           "size": "med",
-          "started_utc": "2026-12-23T00:54:35.621308+00:00"
+          "started_utc": "2026-12-23T09:53:59.059953+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:54:31.523252+00:00"
+      "started_utc": "2026-12-23T09:53:55.157457+00:00"
     },
     {
       "comparison": {
         "max_abs_attribution_error": 5.960464477539063e-08,
-        "metal_speedup_vs_cpu": 8.359085268725154
+        "metal_speedup_vs_cpu": 9.235357485339561
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -1981,33 +1981,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "d531ab259f2fd5a38e1afd77986216db1f15926325a7ef17be9b263ddc2c4fef",
           "features": 784,
-          "fetch_s": 2.610696125018876,
+          "fetch_s": 2.058609333005734,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 1.1920928955078125e-07,
-          "mean_s": 0.04177369140088558,
-          "median_s": 0.0412026250269264,
+          "mean_s": 0.03791460820939392,
+          "median_s": 0.03893395804334432,
           "model": "fashion_mnist-small",
           "model_json_sha256": "d6f5fb8bac73a637e4a532f43b087c3570d6731319712de401ce473992af2e80",
           "nthread": 16,
@@ -2020,51 +2020,51 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 242702.98296443207,
+          "rows_per_s": 256845.1938245585,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:41.188260+00:00",
+              "finished_utc": "2026-12-23T09:54:04.040674+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 0.0412026250269264,
-              "started_utc": "2026-12-23T00:54:41.147050+00:00"
+              "seconds": 0.03893395804334432,
+              "started_utc": "2026-12-23T09:54:04.001735+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.248564+00:00",
+              "finished_utc": "2026-12-23T09:54:04.093280+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 0.04975933296373114,
-              "started_utc": "2026-12-23T00:54:41.198801+00:00"
+              "seconds": 0.044129874964710325,
+              "started_utc": "2026-12-23T09:54:04.049146+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.291814+00:00",
+              "finished_utc": "2026-12-23T09:54:04.128276+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 0.043234000040683895,
-              "started_utc": "2026-12-23T00:54:41.248576+00:00"
+              "seconds": 0.03497283300384879,
+              "started_utc": "2026-12-23T09:54:04.093300+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.335895+00:00",
+              "finished_utc": "2026-12-23T09:54:04.172039+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 0.03912129095988348,
-              "started_utc": "2026-12-23T00:54:41.296768+00:00"
+              "seconds": 0.03951733303256333,
+              "started_utc": "2026-12-23T09:54:04.132519+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.382534+00:00",
+              "finished_utc": "2026-12-23T09:54:04.212462+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 0.035551208013202995,
-              "started_utc": "2026-12-23T00:54:41.346978+00:00"
+              "seconds": 0.03201904200250283,
+              "started_utc": "2026-12-23T09:54:04.180440+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.009035416995175183,
+          "setup_s": 0.00787287502316758,
           "size": "small",
-          "std_s": 0.004732517657792664,
+          "std_s": 0.004138818286475398,
           "training_rows": 70000,
-          "training_s": 1.6540395420161076,
+          "training_s": 1.5813193750218488,
           "tree_count": 100,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -2077,38 +2077,38 @@
           "device": "metal",
           "explain_matrix_sha256": "d531ab259f2fd5a38e1afd77986216db1f15926325a7ef17be9b263ddc2c4fef",
           "features": 784,
-          "fetch_s": 2.610696125018876,
+          "fetch_s": 2.058609333005734,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 8.940696716308594e-08,
-          "mean_s": 0.005295441602356732,
-          "median_s": 0.004929082992020994,
+          "mean_s": 0.0042026667855679985,
+          "median_s": 0.004215749970171601,
           "model": "fashion_mnist-small",
           "model_json_sha256": "d6f5fb8bac73a637e4a532f43b087c3570d6731319712de401ce473992af2e80",
           "nthread": 16,
           "num_bins": 100,
-          "output_sha256": "24f0c3b5c47a552c42ad8145c6149e1025402cba806aa555572940e7a7c443d5",
+          "output_sha256": "dbcce59531d50ba047f863a4fb2412ed181e39deed11e8bc89490c5aa39e7b47",
           "output_shape": [
             10000,
             10,
@@ -2117,188 +2117,188 @@
           "python_version": "3.13.3",
           "rounds": 10,
           "rows": 10000,
-          "rows_per_s": 2028774.929573636,
+          "rows_per_s": 2372057.1833611266,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:54:41.194231+00:00",
+              "finished_utc": "2026-12-23T09:54:04.044971+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.0059558330103755,
-              "started_utc": "2026-12-23T00:54:41.188273+00:00"
+              "seconds": 0.004279499989934266,
+              "started_utc": "2026-12-23T09:54:04.040687+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.198796+00:00",
+              "finished_utc": "2026-12-23T09:54:04.049139+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.00454904098296538,
-              "started_utc": "2026-12-23T00:54:41.194244+00:00"
+              "seconds": 0.0041477089980617166,
+              "started_utc": "2026-12-23T09:54:04.044988+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.296754+00:00",
+              "finished_utc": "2026-12-23T09:54:04.132503+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.004929082992020994,
-              "started_utc": "2026-12-23T00:54:41.291822+00:00"
+              "seconds": 0.004215749970171601,
+              "started_utc": "2026-12-23T09:54:04.128284+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.342169+00:00",
+              "finished_utc": "2026-12-23T09:54:04.176296+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.006261583999730647,
-              "started_utc": "2026-12-23T00:54:41.335904+00:00"
+              "seconds": 0.004245624993927777,
+              "started_utc": "2026-12-23T09:54:04.172048+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:54:41.346971+00:00",
+              "finished_utc": "2026-12-23T09:54:04.180437+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.004781667026691139,
-              "started_utc": "2026-12-23T00:54:41.342186+00:00"
+              "seconds": 0.004124749975744635,
+              "started_utc": "2026-12-23T09:54:04.176310+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.0060610410291701555,
+          "setup_s": 0.007268875022418797,
           "size": "small",
-          "std_s": 0.0006818863210805321,
+          "std_s": 5.8328905936385406e-05,
           "storage_mode": "shared",
           "training_rows": 70000,
-          "training_s": 1.6540395420161076,
+          "training_s": 1.5813193750218488,
           "tree_count": 100,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:54:41.382544+00:00",
+      "finished_utc": "2026-12-23T09:54:04.212472+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.188260+00:00",
+          "finished_utc": "2026-12-23T09:54:04.040674+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.0412026250269264,
+          "seconds": 0.03893395804334432,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.147050+00:00"
+          "started_utc": "2026-12-23T09:54:04.001735+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.194231+00:00",
+          "finished_utc": "2026-12-23T09:54:04.044971+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.0059558330103755,
+          "seconds": 0.004279499989934266,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.188273+00:00"
+          "started_utc": "2026-12-23T09:54:04.040687+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.198796+00:00",
+          "finished_utc": "2026-12-23T09:54:04.049139+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.00454904098296538,
+          "seconds": 0.0041477089980617166,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.194244+00:00"
+          "started_utc": "2026-12-23T09:54:04.044988+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.248564+00:00",
+          "finished_utc": "2026-12-23T09:54:04.093280+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.04975933296373114,
+          "seconds": 0.044129874964710325,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.198801+00:00"
+          "started_utc": "2026-12-23T09:54:04.049146+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.291814+00:00",
+          "finished_utc": "2026-12-23T09:54:04.128276+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.043234000040683895,
+          "seconds": 0.03497283300384879,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.248576+00:00"
+          "started_utc": "2026-12-23T09:54:04.093300+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.296754+00:00",
+          "finished_utc": "2026-12-23T09:54:04.132503+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.004929082992020994,
+          "seconds": 0.004215749970171601,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.291822+00:00"
+          "started_utc": "2026-12-23T09:54:04.128284+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.335895+00:00",
+          "finished_utc": "2026-12-23T09:54:04.172039+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.03912129095988348,
+          "seconds": 0.03951733303256333,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.296768+00:00"
+          "started_utc": "2026-12-23T09:54:04.132519+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.342169+00:00",
+          "finished_utc": "2026-12-23T09:54:04.176296+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.006261583999730647,
+          "seconds": 0.004245624993927777,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.335904+00:00"
+          "started_utc": "2026-12-23T09:54:04.172048+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.346971+00:00",
+          "finished_utc": "2026-12-23T09:54:04.180437+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.004781667026691139,
+          "seconds": 0.004124749975744635,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.342186+00:00"
+          "started_utc": "2026-12-23T09:54:04.176310+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:54:41.382534+00:00",
+          "finished_utc": "2026-12-23T09:54:04.212462+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.035551208013202995,
+          "seconds": 0.03201904200250283,
           "size": "small",
-          "started_utc": "2026-12-23T00:54:41.346978+00:00"
+          "started_utc": "2026-12-23T09:54:04.180440+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:54:41.147031+00:00"
+      "started_utc": "2026-12-23T09:54:04.001717+00:00"
     },
     {
       "comparison": {
-        "max_abs_attribution_error": 1.0132789611816406e-06,
-        "metal_speedup_vs_cpu": 175.50929968137902
+        "max_abs_attribution_error": 1.0728836059570312e-06,
+        "metal_speedup_vs_cpu": 112.91391141106895
       },
       "configuration_order": "seeded_random_within_iteration",
       "devices": [
@@ -2310,33 +2310,33 @@
           "device": "cpu",
           "explain_matrix_sha256": "d531ab259f2fd5a38e1afd77986216db1f15926325a7ef17be9b263ddc2c4fef",
           "features": 784,
-          "fetch_s": 1.9486966250115074,
+          "fetch_s": 1.9291274579591118,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 1.1920928955078125e-06,
-          "mean_s": 4.95005727520911,
-          "median_s": 4.978496791969519,
+          "mean_s": 3.7080274499952792,
+          "median_s": 3.7102475839783438,
           "model": "fashion_mnist-med",
           "model_json_sha256": "9a08548943e61652d2d040e40ad4dd162004c8343142447e3acff6540828eb1b",
           "nthread": 16,
@@ -2349,51 +2349,51 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 2008.6384340209545,
+          "rows_per_s": 2695.237925140677,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:56:07.568756+00:00",
+              "finished_utc": "2026-12-23T09:55:18.945963+00:00",
               "iteration": 0,
               "order_index": 0,
-              "seconds": 4.978496791969519,
-              "started_utc": "2026-12-23T00:56:02.590201+00:00"
+              "seconds": 3.7102475839783438,
+              "started_utc": "2026-12-23T09:55:15.235741+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:12.543861+00:00",
+              "finished_utc": "2026-12-23T09:55:22.692252+00:00",
               "iteration": 1,
               "order_index": 1,
-              "seconds": 4.920189333031885,
-              "started_utc": "2026-12-23T00:56:07.623616+00:00"
+              "seconds": 3.697421332995873,
+              "started_utc": "2026-12-23T09:55:18.994858+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:17.408750+00:00",
+              "finished_utc": "2026-12-23T09:55:26.415412+00:00",
               "iteration": 2,
               "order_index": 0,
-              "seconds": 4.864805374993011,
-              "started_utc": "2026-12-23T00:56:12.543889+00:00"
+              "seconds": 3.7231678329990245,
+              "started_utc": "2026-12-23T09:55:22.692271+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:22.423215+00:00",
+              "finished_utc": "2026-12-23T09:55:30.176856+00:00",
               "iteration": 3,
               "order_index": 0,
-              "seconds": 4.982863167009782,
-              "started_utc": "2026-12-23T00:56:17.440295+00:00"
+              "seconds": 3.7206178749911487,
+              "started_utc": "2026-12-23T09:55:26.456264+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:27.479012+00:00",
+              "finished_utc": "2026-12-23T09:55:33.931425+00:00",
               "iteration": 4,
               "order_index": 1,
-              "seconds": 5.003931709041353,
-              "started_utc": "2026-12-23T00:56:22.475023+00:00"
+              "seconds": 3.6886826250120066,
+              "started_utc": "2026-12-23T09:55:30.242768+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 0.008414999989327043,
+          "setup_s": 0.009163999988231808,
           "size": "med",
-          "std_s": 0.05088706659163099,
+          "std_s": 0.013261907595953278,
           "training_rows": 70000,
-          "training_s": 67.3043965419638,
+          "training_s": 59.81060258299112,
           "tree_count": 1000,
           "warmup": 2,
           "xgboost_version": "3.4.1"
@@ -2406,38 +2406,38 @@
           "device": "metal",
           "explain_matrix_sha256": "d531ab259f2fd5a38e1afd77986216db1f15926325a7ef17be9b263ddc2c4fef",
           "features": 784,
-          "fetch_s": 1.9486966250115074,
+          "fetch_s": 1.9291274579591118,
           "implementation": {
-            "fingerprint_sha256": "539066f16b1c1bc0921abaf0709c618f7796cba1154d895313214de3b2d5edfb",
-            "git_commit": "bac6119032406302c677cc64052d8d99f82c6823",
+            "fingerprint_sha256": "7cb10d85854f77f68aa76f5dc53061c8358336d541145e571646eb7ae50721bb",
+            "git_commit": "92c1f2b0178f92d9dfa59273b92b204aa069a376",
             "git_dirty": true,
             "machine": "arm64",
             "macos_version": "26.6.2",
             "metal_device": "Apple M4 Max",
             "package_file_sha256": {
               "_extract_paths.py": "4fd2af4a065495923a78dd105ef8208469cd16312df07e06aee0521216f03e92",
-              "_native.cpython-313-darwin.so": "e077c67684821d204ae25e0ba53a9590888b5d3f6962f9c54fd85b1c91d0cabd",
-              "explainer.py": "4954840a86b9206f0dc332d7d1ddcbf4eb8854155814cc340487a664a7d9eb30",
-              "treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "_native.cpython-313-darwin.so": "00a9581cc542a823d8177b33a5710021596e2474e848e9fd6666ddd593c2ecbf",
+              "explainer.py": "21eee3b03fb0eae3b71189b48e25c38e68d325bcbb1c67835434106a012fd0d4",
+              "treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             },
             "package_version": "0.1.1",
             "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
             "source_file_sha256": {
               "benchmark_mac.py": "e48860d94783f6c04d73ce22d5de1392fcf75a5634c616e9d6664d25ccf0ca87",
-              "shaders/treeshap.metal": "bd072dc9266affe84d2ff33c554fba03bb8e4c70211d4e4ee6b661f6366d0ba2"
+              "shaders/treeshap.metal": "b6429fcf90b7011922596d3ac97b70c87e2fcc8b8fb4de31241a07b0eeefec6e"
             }
           },
           "iterations": 5,
           "local_accuracy": true,
           "machine": "arm64",
           "max_local_accuracy_error": 1.430511474609375e-06,
-          "mean_s": 0.02760005840100348,
-          "median_s": 0.028365999984089285,
+          "mean_s": 0.03110173319000751,
+          "median_s": 0.03285908297402784,
           "model": "fashion_mnist-med",
           "model_json_sha256": "9a08548943e61652d2d040e40ad4dd162004c8343142447e3acff6540828eb1b",
           "nthread": 16,
           "num_bins": 43282,
-          "output_sha256": "1c4b51d498641f6305cf5c074dafce429646889ed4b80f439ce6fd096bb06e54",
+          "output_sha256": "3669096cfb1be3057109f29d4723508d9252f7247dcf3ac7a40fd75a28ff3a79",
           "output_shape": [
             10000,
             10,
@@ -2446,186 +2446,186 @@
           "python_version": "3.13.3",
           "rounds": 100,
           "rows": 10000,
-          "rows_per_s": 352534.7248681196,
+          "rows_per_s": 304329.8563110877,
           "samples": [
             {
-              "finished_utc": "2026-12-23T00:56:07.600053+00:00",
+              "finished_utc": "2026-12-23T09:55:18.978838+00:00",
               "iteration": 0,
               "order_index": 1,
-              "seconds": 0.031273000000510365,
-              "started_utc": "2026-12-23T00:56:07.568773+00:00"
+              "seconds": 0.03285908297402784,
+              "started_utc": "2026-12-23T09:55:18.945974+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:07.623596+00:00",
+              "finished_utc": "2026-12-23T09:55:18.994849+00:00",
               "iteration": 1,
               "order_index": 0,
-              "seconds": 0.02351079200161621,
-              "started_utc": "2026-12-23T00:56:07.600077+00:00"
+              "seconds": 0.015982832992449403,
+              "started_utc": "2026-12-23T09:55:18.978862+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:17.440270+00:00",
+              "finished_utc": "2026-12-23T09:55:26.456236+00:00",
               "iteration": 2,
               "order_index": 1,
-              "seconds": 0.03149220900377259,
-              "started_utc": "2026-12-23T00:56:17.408770+00:00"
+              "seconds": 0.04080187500221655,
+              "started_utc": "2026-12-23T09:55:26.415428+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:22.451608+00:00",
+              "finished_utc": "2026-12-23T09:55:30.221845+00:00",
               "iteration": 3,
               "order_index": 1,
-              "seconds": 0.028365999984089285,
-              "started_utc": "2026-12-23T00:56:22.423234+00:00"
+              "seconds": 0.04497541696764529,
+              "started_utc": "2026-12-23T09:55:30.176867+00:00"
             },
             {
-              "finished_utc": "2026-12-23T00:56:22.475002+00:00",
+              "finished_utc": "2026-12-23T09:55:30.242757+00:00",
               "iteration": 4,
               "order_index": 0,
-              "seconds": 0.023358291015028954,
-              "started_utc": "2026-12-23T00:56:22.451636+00:00"
+              "seconds": 0.02088945801369846,
+              "started_utc": "2026-12-23T09:55:30.221863+00:00"
             }
           ],
           "scikit_learn_version": "1.9.0",
           "seed": 432,
-          "setup_s": 1.5488661249983124,
+          "setup_s": 1.4427647090051323,
           "size": "med",
-          "std_s": 0.0035760507003844057,
+          "std_s": 0.011158242141687306,
           "storage_mode": "shared",
           "training_rows": 70000,
-          "training_s": 67.3043965419638,
+          "training_s": 59.81060258299112,
           "tree_count": 1000,
           "warmup": 2,
           "xgboost_version": "3.4.1"
         }
       ],
-      "finished_utc": "2026-12-23T00:56:27.479029+00:00",
+      "finished_utc": "2026-12-23T09:55:33.931442+00:00",
       "power_design": "timed_call_windows_only",
       "power_jobs": [
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:07.568756+00:00",
+          "finished_utc": "2026-12-23T09:55:18.945963+00:00",
           "iteration": 0,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 4.978496791969519,
+          "seconds": 3.7102475839783438,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:02.590201+00:00"
+          "started_utc": "2026-12-23T09:55:15.235741+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:07.600053+00:00",
+          "finished_utc": "2026-12-23T09:55:18.978838+00:00",
           "iteration": 0,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.031273000000510365,
+          "seconds": 0.03285908297402784,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:07.568773+00:00"
+          "started_utc": "2026-12-23T09:55:18.945974+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:07.623596+00:00",
+          "finished_utc": "2026-12-23T09:55:18.994849+00:00",
           "iteration": 1,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.02351079200161621,
+          "seconds": 0.015982832992449403,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:07.600077+00:00"
+          "started_utc": "2026-12-23T09:55:18.978862+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:12.543861+00:00",
+          "finished_utc": "2026-12-23T09:55:22.692252+00:00",
           "iteration": 1,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 4.920189333031885,
+          "seconds": 3.697421332995873,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:07.623616+00:00"
+          "started_utc": "2026-12-23T09:55:18.994858+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:17.408750+00:00",
+          "finished_utc": "2026-12-23T09:55:26.415412+00:00",
           "iteration": 2,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 4.864805374993011,
+          "seconds": 3.7231678329990245,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:12.543889+00:00"
+          "started_utc": "2026-12-23T09:55:22.692271+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:17.440270+00:00",
+          "finished_utc": "2026-12-23T09:55:26.456236+00:00",
           "iteration": 2,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.03149220900377259,
+          "seconds": 0.04080187500221655,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:17.408770+00:00"
+          "started_utc": "2026-12-23T09:55:26.415428+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:22.423215+00:00",
+          "finished_utc": "2026-12-23T09:55:30.176856+00:00",
           "iteration": 3,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 4.982863167009782,
+          "seconds": 3.7206178749911487,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:17.440295+00:00"
+          "started_utc": "2026-12-23T09:55:26.456264+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:22.451608+00:00",
+          "finished_utc": "2026-12-23T09:55:30.221845+00:00",
           "iteration": 3,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 0.028365999984089285,
+          "seconds": 0.04497541696764529,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:22.423234+00:00"
+          "started_utc": "2026-12-23T09:55:30.176867+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "metal",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:22.475002+00:00",
+          "finished_utc": "2026-12-23T09:55:30.242757+00:00",
           "iteration": 4,
           "order_index": 0,
           "rows": 10000,
-          "seconds": 0.023358291015028954,
+          "seconds": 0.02088945801369846,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:22.451636+00:00"
+          "started_utc": "2026-12-23T09:55:30.221863+00:00"
         },
         {
           "dataset": "fashion_mnist",
           "device": "cpu",
           "explained_rows": 10000,
-          "finished_utc": "2026-12-23T00:56:27.479012+00:00",
+          "finished_utc": "2026-12-23T09:55:33.931425+00:00",
           "iteration": 4,
           "order_index": 1,
           "rows": 10000,
-          "seconds": 5.003931709041353,
+          "seconds": 3.6886826250120066,
           "size": "med",
-          "started_utc": "2026-12-23T00:56:22.475023+00:00"
+          "started_utc": "2026-12-23T09:55:30.242768+00:00"
         }
       ],
       "schema": "metal_treeshap.realdata_cell.v1",
-      "started_utc": "2026-12-23T00:56:02.590178+00:00"
+      "started_utc": "2026-12-23T09:55:15.235722+00:00"
     }
   ],
-  "generated_utc": "2026-12-23T00:56:28.004950+00:00",
+  "generated_utc": "2026-12-23T09:55:34.395445+00:00",
   "power_summary": [
     {
       "missing_reason": "power capture was not requested",
@@ -2960,961 +2960,961 @@
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.040352+00:00",
+      "finished_utc": "2026-12-23T09:53:22.328045+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0030264999950304627,
+      "seconds": 0.002980582998134196,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.037320+00:00"
+      "started_utc": "2026-12-23T09:53:22.325061+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.040673+00:00",
+      "finished_utc": "2026-12-23T09:53:22.328531+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0003060830058529973,
+      "seconds": 0.0004788330406881869,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.040363+00:00"
+      "started_utc": "2026-12-23T09:53:22.328049+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.040900+00:00",
+      "finished_utc": "2026-12-23T09:53:22.328760+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.00021641701459884644,
+      "seconds": 0.00021954200929030776,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.040682+00:00"
+      "started_utc": "2026-12-23T09:53:22.328539+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.043960+00:00",
+      "finished_utc": "2026-12-23T09:53:22.331463+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0030557080172002316,
+      "seconds": 0.002698791038710624,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.040903+00:00"
+      "started_utc": "2026-12-23T09:53:22.328762+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.046952+00:00",
+      "finished_utc": "2026-12-23T09:53:22.334473+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0029828340047970414,
+      "seconds": 0.0030036670505069196,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.043965+00:00"
+      "started_utc": "2026-12-23T09:53:22.331466+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.047285+00:00",
+      "finished_utc": "2026-12-23T09:53:22.335050+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.000316042045596987,
+      "seconds": 0.0005626669735647738,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.046965+00:00"
+      "started_utc": "2026-12-23T09:53:22.334484+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.051353+00:00",
+      "finished_utc": "2026-12-23T09:53:22.338288+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.004056709003634751,
+      "seconds": 0.0032246659975498915,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.047294+00:00"
+      "started_utc": "2026-12-23T09:53:22.335060+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.051573+00:00",
+      "finished_utc": "2026-12-23T09:53:22.338800+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.00021712499437853694,
+      "seconds": 0.0005014159833081067,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.051355+00:00"
+      "started_utc": "2026-12-23T09:53:22.338296+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.051780+00:00",
+      "finished_utc": "2026-12-23T09:53:22.339027+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.00020079099340364337,
+      "seconds": 0.0002196670393459499,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.051577+00:00"
+      "started_utc": "2026-12-23T09:53:22.338806+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:49.054676+00:00",
+      "finished_utc": "2026-12-23T09:53:22.341247+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0028915840084664524,
+      "seconds": 0.002216292021330446,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:49.051783+00:00"
+      "started_utc": "2026-12-23T09:53:22.339030+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:50.707100+00:00",
+      "finished_utc": "2026-12-23T09:53:23.855668+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.4776357500231825,
+      "seconds": 0.4116493749897927,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:50.229454+00:00"
+      "started_utc": "2026-12-23T09:53:23.444017+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:50.708614+00:00",
+      "finished_utc": "2026-12-23T09:53:23.860414+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0014995840028859675,
+      "seconds": 0.004736208007670939,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:50.707111+00:00"
+      "started_utc": "2026-12-23T09:53:23.855675+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:50.709921+00:00",
+      "finished_utc": "2026-12-23T09:53:23.865118+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.001292124972678721,
+      "seconds": 0.004692249989602715,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:50.708626+00:00"
+      "started_utc": "2026-12-23T09:53:23.860424+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:51.209351+00:00",
+      "finished_utc": "2026-12-23T09:53:24.266586+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.499410541029647,
+      "seconds": 0.4014623330440372,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:50.709928+00:00"
+      "started_utc": "2026-12-23T09:53:23.865124+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:51.749885+00:00",
+      "finished_utc": "2026-12-23T09:53:24.678897+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.5405053749564104,
+      "seconds": 0.41229904198553413,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:51.209369+00:00"
+      "started_utc": "2026-12-23T09:53:24.266598+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:51.751376+00:00",
+      "finished_utc": "2026-12-23T09:53:24.683824+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0014762500068172812,
+      "seconds": 0.004913792014122009,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:51.749896+00:00"
+      "started_utc": "2026-12-23T09:53:24.678907+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:52.306622+00:00",
+      "finished_utc": "2026-12-23T09:53:25.098893+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.5552171250456013,
+      "seconds": 0.4150632090168074,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:51.751393+00:00"
+      "started_utc": "2026-12-23T09:53:24.683831+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:52.308191+00:00",
+      "finished_utc": "2026-12-23T09:53:25.103745+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0015494159888476133,
+      "seconds": 0.004847624979447573,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:52.306635+00:00"
+      "started_utc": "2026-12-23T09:53:25.098896+00:00"
     },
     {
       "dataset": "adult",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:52.309795+00:00",
+      "finished_utc": "2026-12-23T09:53:25.108187+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0015757920336909592,
+      "seconds": 0.004430666973348707,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:52.308216+00:00"
+      "started_utc": "2026-12-23T09:53:25.103754+00:00"
     },
     {
       "dataset": "adult",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:52.888552+00:00",
+      "finished_utc": "2026-12-23T09:53:25.526489+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.5787409589975141,
+      "seconds": 0.418294082977809,
       "size": "med",
-      "started_utc": "2026-12-23T00:53:52.309801+00:00"
+      "started_utc": "2026-12-23T09:53:25.108193+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.699678+00:00",
+      "finished_utc": "2026-12-23T09:53:26.190828+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.020447124959900975,
+      "seconds": 0.016824959020595998,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.679226+00:00"
+      "started_utc": "2026-12-23T09:53:26.173998+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.700693+00:00",
+      "finished_utc": "2026-12-23T09:53:26.191452+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0010020830086432397,
+      "seconds": 0.0006104999920353293,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.699686+00:00"
+      "started_utc": "2026-12-23T09:53:26.190837+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.701222+00:00",
+      "finished_utc": "2026-12-23T09:53:26.192016+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0005104999872855842,
+      "seconds": 0.0005437079817056656,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.700709+00:00"
+      "started_utc": "2026-12-23T09:53:26.191469+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.723399+00:00",
+      "finished_utc": "2026-12-23T09:53:26.209867+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.02216962503734976,
+      "seconds": 0.017842874978668988,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.701226+00:00"
+      "started_utc": "2026-12-23T09:53:26.192022+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.745097+00:00",
+      "finished_utc": "2026-12-23T09:53:26.228385+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.021683416969608516,
+      "seconds": 0.01849904202390462,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.723410+00:00"
+      "started_utc": "2026-12-23T09:53:26.209880+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.745846+00:00",
+      "finished_utc": "2026-12-23T09:53:26.229345+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0007367919897660613,
+      "seconds": 0.0009373750071972609,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.745106+00:00"
+      "started_utc": "2026-12-23T09:53:26.228403+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.766194+00:00",
+      "finished_utc": "2026-12-23T09:53:26.246031+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.020333042019046843,
+      "seconds": 0.016669417032971978,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.745857+00:00"
+      "started_utc": "2026-12-23T09:53:26.229359+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.766983+00:00",
+      "finished_utc": "2026-12-23T09:53:26.246869+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0007820830214768648,
+      "seconds": 0.0008283330244012177,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.766199+00:00"
+      "started_utc": "2026-12-23T09:53:26.246037+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.767465+00:00",
+      "finished_utc": "2026-12-23T09:53:26.247653+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.00047291599912568927,
+      "seconds": 0.0007636660011485219,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.766990+00:00"
+      "started_utc": "2026-12-23T09:53:26.246887+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:53:53.789451+00:00",
+      "finished_utc": "2026-12-23T09:53:26.264767+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.021980624995194376,
+      "seconds": 0.01710945798549801,
       "size": "small",
-      "started_utc": "2026-12-23T00:53:53.767468+00:00"
+      "started_utc": "2026-12-23T09:53:26.247656+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:13.264670+00:00",
+      "finished_utc": "2026-12-23T09:53:40.549139+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 3.836645208997652,
+      "seconds": 2.7541962080285884,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:09.427981+00:00"
+      "started_utc": "2026-12-23T09:53:37.794961+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:13.279175+00:00",
+      "finished_utc": "2026-12-23T09:53:40.575568+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.014487665961496532,
+      "seconds": 0.026414124993607402,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:13.264681+00:00"
+      "started_utc": "2026-12-23T09:53:40.549149+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:13.289015+00:00",
+      "finished_utc": "2026-12-23T09:53:40.586199+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.009805790963582695,
+      "seconds": 0.010606875002849847,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:13.279204+00:00"
+      "started_utc": "2026-12-23T09:53:40.575588+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:17.158010+00:00",
+      "finished_utc": "2026-12-23T09:53:43.339519+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 3.868936791026499,
+      "seconds": 2.7533312079613097,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:13.289030+00:00"
+      "started_utc": "2026-12-23T09:53:40.586207+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:21.073474+00:00",
+      "finished_utc": "2026-12-23T09:53:46.259064+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 3.9154063329915516,
+      "seconds": 2.919551750004757,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:17.158024+00:00"
+      "started_utc": "2026-12-23T09:53:43.339534+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:21.088880+00:00",
+      "finished_utc": "2026-12-23T09:53:46.291890+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.015383583027869463,
+      "seconds": 0.03281000000424683,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:21.073486+00:00"
+      "started_utc": "2026-12-23T09:53:46.259074+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:24.939334+00:00",
+      "finished_utc": "2026-12-23T09:53:49.459052+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 3.8503836250165477,
+      "seconds": 3.1671618330292404,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:21.088906+00:00"
+      "started_utc": "2026-12-23T09:53:46.291913+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:24.953455+00:00",
+      "finished_utc": "2026-12-23T09:53:49.492276+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.014104333007708192,
+      "seconds": 0.033213207963854074,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:24.939347+00:00"
+      "started_utc": "2026-12-23T09:53:49.459059+00:00"
     },
     {
       "dataset": "covtype",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:24.963122+00:00",
+      "finished_utc": "2026-12-23T09:53:49.503339+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.009644916979596019,
+      "seconds": 0.011038375028874725,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:24.953473+00:00"
+      "started_utc": "2026-12-23T09:53:49.492297+00:00"
     },
     {
       "dataset": "covtype",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.789739+00:00",
+      "finished_utc": "2026-12-23T09:53:52.607204+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 3.8265613749972545,
+      "seconds": 3.1038792500039563,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:24.963134+00:00"
+      "started_utc": "2026-12-23T09:53:49.503348+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.866088+00:00",
+      "finished_utc": "2026-12-23T09:53:52.679725+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0033989169751293957,
+      "seconds": 0.0033406250295229256,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.862686+00:00"
+      "started_utc": "2026-12-23T09:53:52.676381+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.866341+00:00",
+      "finished_utc": "2026-12-23T09:53:52.680216+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0002470000181347132,
+      "seconds": 0.00048349995631724596,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.866092+00:00"
+      "started_utc": "2026-12-23T09:53:52.679730+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.866594+00:00",
+      "finished_utc": "2026-12-23T09:53:52.680439+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0002399589866399765,
+      "seconds": 0.0002146660117432475,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.866351+00:00"
+      "started_utc": "2026-12-23T09:53:52.680222+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.869816+00:00",
+      "finished_utc": "2026-12-23T09:53:52.684052+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0032176669919863343,
+      "seconds": 0.0036049169721081853,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.866597+00:00"
+      "started_utc": "2026-12-23T09:53:52.680445+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.874232+00:00",
+      "finished_utc": "2026-12-23T09:53:52.687313+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.004408375010825694,
+      "seconds": 0.0032527500297874212,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.869822+00:00"
+      "started_utc": "2026-12-23T09:53:52.684058+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.874473+00:00",
+      "finished_utc": "2026-12-23T09:53:52.687795+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.00023283303016796708,
+      "seconds": 0.00047520798398181796,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.874238+00:00"
+      "started_utc": "2026-12-23T09:53:52.687318+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.878174+00:00",
+      "finished_utc": "2026-12-23T09:53:52.691001+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.003692292026244104,
+      "seconds": 0.0032000839710235596,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.874480+00:00"
+      "started_utc": "2026-12-23T09:53:52.687799+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.878406+00:00",
+      "finished_utc": "2026-12-23T09:53:52.691467+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.00022574997274205089,
+      "seconds": 0.00046195898903533816,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.878177+00:00"
+      "started_utc": "2026-12-23T09:53:52.691003+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.878651+00:00",
+      "finished_utc": "2026-12-23T09:53:52.691709+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0002300000051036477,
+      "seconds": 0.0002293750294484198,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.878417+00:00"
+      "started_utc": "2026-12-23T09:53:52.691477+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:28.882412+00:00",
+      "finished_utc": "2026-12-23T09:53:52.694552+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0037512080161832273,
+      "seconds": 0.0028342909645289183,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:28.878658+00:00"
+      "started_utc": "2026-12-23T09:53:52.691716+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:32.696219+00:00",
+      "finished_utc": "2026-12-23T09:53:56.189991+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 1.1729338330333121,
+      "seconds": 1.0325238749501295,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:31.523268+00:00"
+      "started_utc": "2026-12-23T09:53:55.157471+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:32.700583+00:00",
+      "finished_utc": "2026-12-23T09:53:56.198659+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.004347292007878423,
+      "seconds": 0.00865550001617521,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:32.696232+00:00"
+      "started_utc": "2026-12-23T09:53:56.189999+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:32.702500+00:00",
+      "finished_utc": "2026-12-23T09:53:56.205338+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0018969589727930725,
+      "seconds": 0.0066564580192789435,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:32.700599+00:00"
+      "started_utc": "2026-12-23T09:53:56.198678+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:33.655723+00:00",
+      "finished_utc": "2026-12-23T09:53:57.226502+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.9532065840321593,
+      "seconds": 1.0211637500324287,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:32.702503+00:00"
+      "started_utc": "2026-12-23T09:53:56.205344+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:34.633605+00:00",
+      "finished_utc": "2026-12-23T09:53:58.013971+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.9778464579721913,
+      "seconds": 0.7874586669495329,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:33.655744+00:00"
+      "started_utc": "2026-12-23T09:53:57.226517+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:34.639511+00:00",
+      "finished_utc": "2026-12-23T09:53:58.023750+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.005890832981094718,
+      "seconds": 0.009768749994691461,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:34.633616+00:00"
+      "started_utc": "2026-12-23T09:53:58.013977+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:35.617067+00:00",
+      "finished_utc": "2026-12-23T09:53:59.046534+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.9775230000377633,
+      "seconds": 1.0227671670145355,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:34.639528+00:00"
+      "started_utc": "2026-12-23T09:53:58.023772+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:35.619253+00:00",
+      "finished_utc": "2026-12-23T09:53:59.053459+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0021702920203097165,
+      "seconds": 0.0069137500249780715,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:35.617077+00:00"
+      "started_utc": "2026-12-23T09:53:59.046540+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:35.621303+00:00",
+      "finished_utc": "2026-12-23T09:53:59.059950+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.002020791987888515,
+      "seconds": 0.006469207990448922,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:35.619279+00:00"
+      "started_utc": "2026-12-23T09:53:59.053478+00:00"
     },
     {
       "dataset": "cal_housing",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:36.591459+00:00",
+      "finished_utc": "2026-12-23T09:54:00.081016+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.9701364169595763,
+      "seconds": 1.0210694170091301,
       "size": "med",
-      "started_utc": "2026-12-23T00:54:35.621308+00:00"
+      "started_utc": "2026-12-23T09:53:59.059953+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.188260+00:00",
+      "finished_utc": "2026-12-23T09:54:04.040674+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.0412026250269264,
+      "seconds": 0.03893395804334432,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.147050+00:00"
+      "started_utc": "2026-12-23T09:54:04.001735+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.194231+00:00",
+      "finished_utc": "2026-12-23T09:54:04.044971+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.0059558330103755,
+      "seconds": 0.004279499989934266,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.188273+00:00"
+      "started_utc": "2026-12-23T09:54:04.040687+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.198796+00:00",
+      "finished_utc": "2026-12-23T09:54:04.049139+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.00454904098296538,
+      "seconds": 0.0041477089980617166,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.194244+00:00"
+      "started_utc": "2026-12-23T09:54:04.044988+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.248564+00:00",
+      "finished_utc": "2026-12-23T09:54:04.093280+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.04975933296373114,
+      "seconds": 0.044129874964710325,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.198801+00:00"
+      "started_utc": "2026-12-23T09:54:04.049146+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.291814+00:00",
+      "finished_utc": "2026-12-23T09:54:04.128276+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.043234000040683895,
+      "seconds": 0.03497283300384879,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.248576+00:00"
+      "started_utc": "2026-12-23T09:54:04.093300+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.296754+00:00",
+      "finished_utc": "2026-12-23T09:54:04.132503+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.004929082992020994,
+      "seconds": 0.004215749970171601,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.291822+00:00"
+      "started_utc": "2026-12-23T09:54:04.128284+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.335895+00:00",
+      "finished_utc": "2026-12-23T09:54:04.172039+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.03912129095988348,
+      "seconds": 0.03951733303256333,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.296768+00:00"
+      "started_utc": "2026-12-23T09:54:04.132519+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.342169+00:00",
+      "finished_utc": "2026-12-23T09:54:04.176296+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.006261583999730647,
+      "seconds": 0.004245624993927777,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.335904+00:00"
+      "started_utc": "2026-12-23T09:54:04.172048+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.346971+00:00",
+      "finished_utc": "2026-12-23T09:54:04.180437+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.004781667026691139,
+      "seconds": 0.004124749975744635,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.342186+00:00"
+      "started_utc": "2026-12-23T09:54:04.176310+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:54:41.382534+00:00",
+      "finished_utc": "2026-12-23T09:54:04.212462+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.035551208013202995,
+      "seconds": 0.03201904200250283,
       "size": "small",
-      "started_utc": "2026-12-23T00:54:41.346978+00:00"
+      "started_utc": "2026-12-23T09:54:04.180440+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:07.568756+00:00",
+      "finished_utc": "2026-12-23T09:55:18.945963+00:00",
       "iteration": 0,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 4.978496791969519,
+      "seconds": 3.7102475839783438,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:02.590201+00:00"
+      "started_utc": "2026-12-23T09:55:15.235741+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:07.600053+00:00",
+      "finished_utc": "2026-12-23T09:55:18.978838+00:00",
       "iteration": 0,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.031273000000510365,
+      "seconds": 0.03285908297402784,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:07.568773+00:00"
+      "started_utc": "2026-12-23T09:55:18.945974+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:07.623596+00:00",
+      "finished_utc": "2026-12-23T09:55:18.994849+00:00",
       "iteration": 1,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.02351079200161621,
+      "seconds": 0.015982832992449403,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:07.600077+00:00"
+      "started_utc": "2026-12-23T09:55:18.978862+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:12.543861+00:00",
+      "finished_utc": "2026-12-23T09:55:22.692252+00:00",
       "iteration": 1,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 4.920189333031885,
+      "seconds": 3.697421332995873,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:07.623616+00:00"
+      "started_utc": "2026-12-23T09:55:18.994858+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:17.408750+00:00",
+      "finished_utc": "2026-12-23T09:55:26.415412+00:00",
       "iteration": 2,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 4.864805374993011,
+      "seconds": 3.7231678329990245,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:12.543889+00:00"
+      "started_utc": "2026-12-23T09:55:22.692271+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:17.440270+00:00",
+      "finished_utc": "2026-12-23T09:55:26.456236+00:00",
       "iteration": 2,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.03149220900377259,
+      "seconds": 0.04080187500221655,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:17.408770+00:00"
+      "started_utc": "2026-12-23T09:55:26.415428+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:22.423215+00:00",
+      "finished_utc": "2026-12-23T09:55:30.176856+00:00",
       "iteration": 3,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 4.982863167009782,
+      "seconds": 3.7206178749911487,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:17.440295+00:00"
+      "started_utc": "2026-12-23T09:55:26.456264+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:22.451608+00:00",
+      "finished_utc": "2026-12-23T09:55:30.221845+00:00",
       "iteration": 3,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 0.028365999984089285,
+      "seconds": 0.04497541696764529,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:22.423234+00:00"
+      "started_utc": "2026-12-23T09:55:30.176867+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "metal",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:22.475002+00:00",
+      "finished_utc": "2026-12-23T09:55:30.242757+00:00",
       "iteration": 4,
       "order_index": 0,
       "rows": 10000,
-      "seconds": 0.023358291015028954,
+      "seconds": 0.02088945801369846,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:22.451636+00:00"
+      "started_utc": "2026-12-23T09:55:30.221863+00:00"
     },
     {
       "dataset": "fashion_mnist",
       "device": "cpu",
       "explained_rows": 10000,
-      "finished_utc": "2026-12-23T00:56:27.479012+00:00",
+      "finished_utc": "2026-12-23T09:55:33.931425+00:00",
       "iteration": 4,
       "order_index": 1,
       "rows": 10000,
-      "seconds": 5.003931709041353,
+      "seconds": 3.6886826250120066,
       "size": "med",
-      "started_utc": "2026-12-23T00:56:22.475023+00:00"
+      "started_utc": "2026-12-23T09:55:30.242768+00:00"
     }
   ],
   "schema": "metal_treeshap.realdata_suite.v1"
