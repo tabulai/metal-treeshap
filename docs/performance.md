@@ -2,26 +2,25 @@
 
 ## Optimized quadrature versus XGBoost CPU
 
-We compared the default Metal kernel with two CPU builds on an Apple M4 Max.
-The [stock 3.4.1 run](../benchmarks/results/quadrature_cpu_m4max_xgb_3_4_1.json)
-used OpenMP. The [3.6.0-dev run](../benchmarks/results/quadrature_cpu_m4max_xgb_7b151b52b.json)
-used XGBoost's native thread pool at [`7b151b52b`](https://github.com/dmlc/xgboost/commit/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2).
-Each run paired its own CPU and Metal timings. The two runs used identical
-saved models, input rows and Metal binaries, as recorded by their hashes.
+We compared [fused Quadrature-TreeSHAP](how-it-works.md#fused-tree-program-in-atomic-mode)
+with the stock XGBoost 3.4.1 macOS wheel on an Apple M4 Max. XGBoost used
+16 CPU threads with OpenMP. The [CSV](../benchmarks/results/quadrature_cpu_m4max.csv)
+covers 70 combinations of model and batch size. The [raw report](../benchmarks/results/quadrature_cpu_m4max_xgb_3_4_1.json)
+includes individual timings, setup costs, accuracy checks and hashes.
 
-Both runs predate the [fused tree program](#faster-atomic-quadrature), so they
-understate the current kernel.
+At 8,192 rows, the geometric mean speedup was **65.78×** across the eight
+real-data models. The four small models averaged 13.41× and the four medium
+models averaged 322.60×. Each model has equal weight. On one row, CPU was
+faster on all four small models.
 
-The [combined CSV](../benchmarks/results/quadrature_cpu_m4max.csv) covers
-all 140 cases. At 8,192 rows, geometric mean speedups across the eight
-real-data models were **19.46×** against stock and **22.20×** against the
-development build. These averages give each model equal weight.
-For one row, both CPU builds beat Metal on all four small models. At
-1,024 and 8,192 rows, Metal won on all eight real-data models.
+The [previous CPU comparisons](https://github.com/tabulai/metal-treeshap/blob/bac6119032406302c677cc64052d8d99f82c6823/docs/performance.md#optimized-quadrature-versus-xgboost-cpu)
+used the earlier Metal kernel with cached integrals. This rerun uses the same
+14 saved models and input matrices. XGBoost [3.6.0-dev](https://github.com/dmlc/xgboost/commit/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2)
+trained those models. XGBoost 3.4.1 computed all CPU SHAP values in this run.
 
 ### How the CPU comparisons were measured
 
-- We reused the same six synthetic and eight real-data models as the
+- We used the same six synthetic and eight real-data workloads as the
   [Metal comparison](#faster-atomic-quadrature) below. For each model we
   took the first 1, 32, 256, 1,024 and 8,192 rows of the same test matrix.
 - The CPU used `device="cpu"` and `nthread=16` with a prepared DMatrix.
@@ -35,12 +34,74 @@ For one row, both CPU builds beat Metal on all four small models. At
   batches, 12 pairs each at 256 and 1,024 rows, and 6 pairs at 8,192.
   We divided CPU time by Metal time within each pair and took the
   median of those ratios for each case.
-- All 4,368 timed outputs were checked. The largest absolute difference
-  in individual attributions was 6.73e-5 or less against stock and
-  6.78e-5 or less against the development build. The largest difference
-  between an FP64 row sum and the raw model margin was below 6.41e-5.
-  The tolerance was 1e-3. In the raw error fields, `baseline` denotes
-  XGBoost CPU and `candidate` denotes Metal.
+- We checked all 2,184 timed outputs against a tolerance of 1e-3 for both
+  individual SHAP differences and FP64 row sums versus raw margins. The
+  largest SHAP difference was below 4.49e-5. The largest Metal sum-to-margin
+  error was below 4.47e-5. In the error fields, `baseline` denotes XGBoost CPU
+  and `candidate` denotes Metal.
+
+Call order mattered at 8,192 rows. On the medium California Housing model,
+the median Metal call took 5.77 ms in the three CPU-first pairs and 1.73 ms
+in the three Metal-first pairs. Across the eight real-data models, the
+geometric mean speedups for those two subsets were 54.22× and 75.85×.
+The headline 65.78× uses all six pairs per model.
+
+### Reproducing the CPU comparison
+
+Use the [A/B benchmark's model cache](#reproducing-the-paired-run) to keep
+the models fixed across runs. With an empty cache the runner trains models
+using the installed version of XGBoost. Compare model and input hashes
+before comparing different runs.
+
+```bash
+python3 -m pip install . 'xgboost==3.4.1' scikit-learn pandas matplotlib
+python3 benchmarks/benchmark_quadrature_cpu.py --cache-dir build-ab/models \
+  --output build-ab/cpu.json --csv build-ab/cpu.csv
+```
+
+### Reproducing Auto MPG
+
+Use the [Auto MPG CSVs](https://github.com/tunguz/TabularBenchmarks/tree/52cfeae9d433ec0d1d0f4cfdbdf944761e405c3e/datasets/auto/input)
+from the original notebook. The [runner](../benchmarks/benchmark_auto_mpg.py)
+uses a separate training environment to preserve the original model.
+The [timed run](../benchmarks/results/auto_mpg_m4max_xgb_3_4_1.json) loads that
+model into stock XGBoost 3.4.1, Metal v0.1.0 and the fused implementation.
+It repeats the combined 314 training and 78 test rows for the two larger
+batches. The [plotting script](../benchmarks/plot_auto_mpg.py) shows median
+latencies from three interleaved runs after one warmup per engine. Auto MPG
+speedups are ratios of those medians.
+
+| Rows | XGBoost CPU | Metal v0.1.0 | Fused Metal | Fused vs CPU | Fused vs v0.1.0 |
+|---:|---:|---:|---:|---:|---:|
+| 392 | 31.15 ms | 1.503 ms | 0.244 ms | 127.5× | 6.15× |
+| 8,000 | 565.11 ms | 25.77 ms | 1.043 ms | 541.9× | 24.71× |
+| 64,000 | 6.860 s | 237.32 ms | 9.854 ms | 696.2× | 24.08× |
+
+The CPU median at 64,000 rows was 4.965 s in the
+[earlier run](https://github.com/tabulai/metal-treeshap/blob/bac6119032406302c677cc64052d8d99f82c6823/benchmarks/results/auto_mpg_m4max_xgb_3_4_1.json).
+CPU timing changed between sessions. For a direct comparison between the
+two quadrature kernels, see the [paired Metal benchmark](#faster-atomic-quadrature).
+
+Starting from the Python environment above, set `DATA` to the directory
+containing `train_auto.csv` and `test_auto.csv`. Use a fresh build directory.
+
+```bash
+python3 -m pip install build
+python3 -m venv build-auto/train
+build-auto/train/bin/python -m pip install 'xgboost==3.1.2' pandas
+build-auto/train/bin/python benchmarks/benchmark_auto_mpg.py \
+  --train --data "$DATA" --model build-auto/model.json
+mkdir -p build-auto/original
+git archive v0.1.0 | tar -x -C build-auto/original
+python3 -m build --wheel --outdir "$PWD/build-auto/v010-dist" build-auto/original
+CXXFLAGS="-DNB_DOMAIN=metal_ab_candidate" python3 -m build --wheel --outdir build-auto/fused-dist
+python3 -m zipfile -e build-auto/v010-dist/*.whl build-auto/v010
+python3 -m zipfile -e build-auto/fused-dist/*.whl build-auto/fused
+PYTHONPATH="$PWD/build-auto/v010" python3 benchmarks/benchmark_auto_mpg.py \
+  --data "$DATA" --model build-auto/model.json --candidate build-auto/fused \
+  --output build-auto/results.json
+python3 benchmarks/plot_auto_mpg.py --input build-auto/results.json --output build-auto/chart.png
+```
 
 ## Faster atomic quadrature
 
@@ -99,8 +160,8 @@ every path on the GPU. The cached integrals were 1.63× faster on average.
 
 ### Reproducing the paired run
 
-Use the benchmark dependencies and XGBoost build described below. Run
-from the checkout with a fresh build directory. Using a separate nanobind
+Use the [CPU comparison environment](#reproducing-the-cpu-comparison) and
+install `build`. Run from the checkout with a fresh build directory. Using a separate nanobind
 domain lets both native extensions coexist in one Python process.
 
 ```bash
@@ -119,14 +180,11 @@ python3 benchmarks/benchmark_quadrature_ab.py \
 
 ## Real datasets and batch sizes
 
-The comparisons against XGBoost and original TreeSHAP below predate both the
-integral cache and the fused tree program.
-
-We measured 120 combinations of dataset, model size and batch size on an
-Apple M4 Max. The XGBoost baseline was a Release build of
-[3.6.0-dev at `7b151b52b`](https://github.com/dmlc/xgboost/commit/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2)
-with the native thread pool and 16 CPU threads. Both Metal implementations used
-atomic accumulation and the default shared storage.
+This separate three-way sweep trained fresh models with stock XGBoost 3.4.1
+and measured 120 combinations of dataset, model size and batch size on the
+same M4 Max. The CPU used 16 OpenMP threads. Both Metal algorithms used
+atomic accumulation and the default shared storage. The TreeSHAP column
+uses `algorithm="treeshap"` from the same wheel as fused quadrature.
 
 ![Paired speedup curves for both Metal algorithms over XGBoost CPU, split by dataset and model size](real-batches.png)
 
@@ -137,14 +195,14 @@ within-round time ratios, so it can differ from the ratio of displayed times.
 
 | Dataset | Trees × depth limit | CPU ms | TreeSHAP ms | Quadrature ms | TreeSHAP vs CPU | Quadrature vs CPU | Quadrature vs TreeSHAP |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Adult | 10 × 3 | 1.934 | 0.414 | 0.288 | 4.83× | 6.76× | 1.42× |
-| Adult | 100 × 8 | 344.301 | 73.562 | 36.063 | 4.69× | 9.53× | 2.04× |
-| California Housing | 10 × 3 | 2.745 | 0.284 | 0.235 | 9.24× | 11.53× | 1.21× |
-| California Housing | 100 × 8 | 942.323 | 91.497 | 50.380 | 10.29× | 18.58× | 1.81× |
-| Covertype | 70 × 3 | 12.797 | 1.272 | 0.995 | 11.13× | 13.64× | 1.31× |
-| Covertype | 700 × 8 | 2,262.078 | 513.342 | 232.205 | 4.49× | 9.61× | 1.98× |
-| Fashion-MNIST | 100 × 3 | 24.903 | 8.693 | 7.969 | 2.80× | 2.97× | 1.09× |
-| Fashion-MNIST | 1,000 × 8 | 4,914.538 | 1,697.214 | 521.513 | 3.00× | 9.07× | 3.09× |
+| Adult | 10 × 3 | 2.658 | 0.431 | 0.201 | 6.36× | 12.72× | 2.18× |
+| Adult | 100 × 8 | 413.250 | 74.464 | 1.479 | 5.56× | 279.71× | 50.27× |
+| California Housing | 10 × 3 | 2.826 | 0.297 | 0.188 | 9.37× | 14.96× | 1.59× |
+| California Housing | 100 × 8 | 1,012.119 | 90.434 | 2.150 | 11.25× | 471.93× | 41.92× |
+| Covertype | 70 × 3 | 20.031 | 1.386 | 0.626 | 13.97× | 32.18× | 2.28× |
+| Covertype | 700 × 8 | 4,710.841 | 876.539 | 16.375 | 5.20× | 273.46× | 49.21× |
+| Fashion-MNIST | 100 × 3 | 50.196 | 10.923 | 5.766 | 4.45× | 8.34× | 1.70× |
+| Fashion-MNIST | 1,000 × 8 | 4,993.785 | 1,840.924 | 30.193 | 2.77× | 158.23× | 57.21× |
 
 ### When does Metal pull ahead?
 
@@ -155,21 +213,20 @@ on compiled models.
 
 | Dataset | Small TreeSHAP | Small quadrature | Medium TreeSHAP | Medium quadrature |
 |---|---:|---:|---:|---:|
-| Adult | 1,024 | 1,024 | 1 | 1 |
-| California Housing | 1,024 | 1,024 | 1 | 1 |
-| Covertype | 64 | 64 | 1 | 1 |
-| Fashion-MNIST | 64 | 32 | 1 | 1 |
+| Adult | 1,024 | 256 | 1 | 1 |
+| California Housing | 1,024 | 256 | 1 | 1 |
+| Covertype | 64 | 32 | 1 | 1 |
+| Fashion-MNIST | 2 | 1 | 1 | 1 |
 
-Both Metal implementations beat CPU in all 60 medium-model cases. At every
-tested size from 16 rows onward, quadrature was also faster than original
-Metal on all four medium models. On the small Fashion-MNIST model the two
-Metal kernels were often close. At 32 rows the paired speedups over CPU were
-0.998× and 1.035×, so the different cutoffs reflect a small timing difference.
+Fused quadrature beat CPU in all 60 medium-model cases and 39 of 60
+small-model cases. It beat the original Metal algorithm in all 120 cases.
+The smallest Fashion-MNIST batch was close. For one row, fused quadrature
+was 1.03× as fast as CPU on the small model.
 
-Setup can change the choice for a one-off explanation. For example, compiling
-the medium Fashion-MNIST model for quadrature took 1.14 s. A warm single-row
-call then took 0.260 ms on Metal versus 5.72 ms on CPU. A single 10,000-row
-call on that model saved about 4.39 s of median prediction time.
+Setup can change the choice for a one-off explanation. Compiling the
+medium Fashion-MNIST model for quadrature took 1.31 s. A warm single-row
+call then took 0.279 ms on Metal versus 4.38 ms on CPU. For 10,000 rows,
+the difference in median prediction time was 4.96 s.
 
 ### Measurement design
 
@@ -190,57 +247,52 @@ call on that model saved about 4.39 s of median prediction time.
   reuses a compiled model for `shap_values` on contiguous float32 inputs.
   Training, DMatrix creation, model compilation and two warmups per batch
   are outside the timer. XGBoost still [prepares tree statistics on each
-  call](https://github.com/dmlc/xgboost/blob/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2/src/predictor/interpretability/shap.cc#L503-L513).
+  call](https://github.com/dmlc/xgboost/blob/6fe8c547bdd21c73e4555d85b087d9260595d30d/src/predictor/interpretability/shap.cc#L551-L572).
 - Each block of six timed rounds uses all six execution orders in a shuffled
   sequence. There are 24 rounds through 128 rows, 12 at 256–1,024 and 6
   at 2,048–10,000. This gives 6,048 timed calls in total.
 - Every timed result is checked elementwise against both other engines and
   summed in float64 against the raw prediction margin, including the bias.
   Across all batches, the largest absolute differences from CPU were
-  3.27e-5 for TreeSHAP and 3.24e-5 for quadrature. The largest absolute
-  sum-to-margin error for either Metal implementation was 3.33e-5 or less.
+  below 2.96e-5 for TreeSHAP and 3.10e-6 for fused quadrature. The largest
+  absolute sum-to-margin error for either Metal algorithm was below 2.96e-5.
 
-[All 120 cases in CSV](../benchmarks/results/real_batches_m4max_xgb_7b151b52b.csv)
+[All 120 cases in CSV](../benchmarks/results/real_batches_m4max_xgb_3_4_1.csv)
 include median latencies, speedups and max absolute errors.
-[Raw JSON](../benchmarks/results/real_batches_m4max_xgb_7b151b52b.json)
+[Raw JSON](../benchmarks/results/real_batches_m4max_xgb_3_4_1.json)
 includes individual timings, execution order, setup costs, version information
 and dataset, input, model, library and script hashes.
 
 ### Reproducing the batch sweep
 
-Install this checkout and the dependencies for the desired XGBoost build.
-See the build flags under [Reproducing the three-way run](#reproducing-the-three-way-run).
 The first run downloads any missing datasets through scikit-learn. The
 summary script validates the grid, balanced orders, input hashes, medians,
 speedups and errors. Matplotlib is optional if you omit `--plot`.
 
 ```bash
-python3 -m pip install . scikit-learn pandas matplotlib
-XGB=/path/to/xgboost
-PYTHONPATH="$XGB/python-package" python3 benchmarks/benchmark_real_batches.py \
-  --xgboost-source "$XGB" --nthread 16 --rounds 6 --warmup 2 \
+python3 -m pip install . 'xgboost==3.4.1' scikit-learn pandas matplotlib
+python3 benchmarks/benchmark_real_batches.py --nthread 16 --rounds 6 --warmup 2 \
   --output /tmp/real-batches.json
 python3 benchmarks/summarize_real_batches.py /tmp/real-batches.json \
   --csv /tmp/real-batches.csv --plot /tmp/real-batches.png
 ```
 
-## Synthetic workloads versus XGBoost 3.6.0-dev
+## Synthetic workloads versus XGBoost 3.4.1
 
-An Apple M4 Max running macOS 26.6.2 processed 8,192 rows per call. XGBoost
-[`7b151b52b`](https://github.com/dmlc/xgboost/commit/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2)
-was built in Release mode with its native thread pool, OpenMP off and
-`nthread=16`. The CPU call used `predict(pred_contribs=True)`. Both Metal
-kernels used the same trained boosters and float32 inputs with atomic
-accumulation. All six workloads are synthetic, with about 3% missing values.
+On the same M4 Max, we trained and explained six models using stock XGBoost
+3.4.1 with 16 CPU threads and 8,192 rows per call. We timed
+`predict(pred_contribs=True)` and both Metal algorithms on the same trained
+boosters and float32 inputs. Metal used atomic accumulation. All six
+workloads are synthetic, with about 3% missing values.
 
 | Workload | Trees × max depth | Features | Max points | CPU ms | TreeSHAP ms | Quadrature ms | TreeSHAP vs CPU | Quadrature vs CPU | Quadrature vs TreeSHAP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Shallow | 200 × 4 | 12 | 2 | 70.62 | 5.04 | 2.38 | 13.83× | 29.58× | 2.14× |
-| Stress | 500 × 8 | 12 | 4 | 1,634.06 | 198.52 | 108.78 | 8.08× | 15.09× | 1.83× |
-| Wide | 400 × 6 | 256 | 4 | 385.09 | 108.24 | 55.57 | 3.54× | 6.91× | 1.95× |
-| Multiclass (8 classes) | 1,200 × 6 | 32 | 4 | 1,116.33 | 251.22 | 129.79 | 4.47× | 8.60× | 1.93× |
-| Deep | 50 × 12 | 32 | 8 | 1,556.43 | 733.93 | 282.26 | 2.12× | 5.45× | 2.60× |
-| Depth 24 | 16 × 24 | 64 | 16 | 420.94 | 508.02 | 140.78 | 0.84× | 2.99× | 3.62× |
+| Shallow | 200 × 4 | 12 | 2 | 69.84 | 5.11 | 0.35 | 13.55× | 194.07× | 15.02× |
+| Stress | 500 × 8 | 12 | 4 | 2,621.08 | 219.22 | 7.26 | 11.60× | 365.52× | 29.77× |
+| Wide | 400 × 6 | 256 | 4 | 864.90 | 112.45 | 2.25 | 7.08× | 364.95× | 52.49× |
+| Multiclass (8 classes) | 1,200 × 6 | 32 | 4 | 2,275.51 | 321.99 | 7.04 | 6.55× | 325.91× | 44.39× |
+| Deep | 50 × 12 | 32 | 8 | 2,709.21 | 1,022.40 | 17.14 | 2.68× | 141.32× | 64.78× |
+| Depth 24 | 16 × 24 | 64 | 16 | 578.17 | 720.75 | 12.62 | 0.80× | 39.75× | 63.06× |
 
 The [benchmark](../benchmarks/benchmark_quadrature.py) runs two warmups and
 six timed rounds in this configuration. Each engine takes each position twice.
@@ -248,36 +300,41 @@ Times are median Python wall times, including output allocation. Speedups are
 medians of the six within-round ratios, so dividing the displayed medians can
 give slightly different numbers. Training, DMatrix construction, compilation
 and first calls are recorded separately in the
-[raw results](../benchmarks/results/quadrature_m4max_xgb_7b151b52b.json),
+[raw results](../benchmarks/results/quadrature_m4max_xgb_3_4_1.json),
 along with samples, hashes, path counts by order and errors. Small batches or
 one-off explanations can spend more time on setup than on prediction.
 
-The depth-24 model fits noise to force long paths. Of its 22,032 leaves,
-4,676 have more than 16 distinct features and use 16 points. On this workload
-the original Metal kernel took longer than XGBoost CPU. Adaptive quadrature
-reduced its median time from 508 to 141 ms.
+The depth-24 model fits noise to force long paths. Of its 22,031 leaves,
+4,675 have more than 16 distinct features. On this workload the original
+Metal kernel took longer than XGBoost CPU. Fused quadrature reduced the
+median Metal time from 720.75 to 12.62 ms.
 
 ### Accuracy
 
 Each timed output is checked against the other engines and its row sums against
 the raw margin, including the bias. Across these six workloads the largest
-absolute discrepancies from CPU were 6.30e-5 for original Metal and 6.11e-5 for
-adaptive Metal (rounded up). The largest adaptive sum-to-margin error was
-5.88e-5. Floating-point accumulation order affects the last digits.
+absolute discrepancies from CPU were below 6.63e-5 for original Metal and
+3.44e-5 for fused quadrature. The largest fused sum-to-margin error was
+below 4.16e-5. Floating-point accumulation order affects the last digits.
 
 XGBoost at this revision uses a
-[fixed eight-point rule](https://github.com/dmlc/xgboost/blob/7b151b52ba9429e66d43a96ad6a9c40c39ed1ed2/src/predictor/interpretability/quadrature.h#L33).
+[fixed eight-point rule](https://github.com/dmlc/xgboost/blob/6fe8c547bdd21c73e4555d85b087d9260595d30d/src/predictor/interpretability/quadrature.h#L19).
 The degree bound guarantees exact integration through 16 distinct features.
-A separate analytic check used a chain of 31 different features. Every split
+A separate [untimed analytic check](../benchmarks/check_quadrature_accuracy.py)
+used a chain of 31 different features. Every split
 sends 1/16 of its cover to the next node, the final leaf is 1 and all other
 leaves are 0. When all splits pass, symmetry gives each feature a share of
 $(1-16^{-31})/31$ and the bias is $16^{-31}$.
 
 | Engine | Sum including bias (expected 1) | Max absolute feature error |
 |---|---:|---:|
-| XGBoost CPU | 0.999640815 | 1.16e-5 |
+| XGBoost 3.4.1 CPU | 0.949172864 | 1.64e-3 |
 | Metal TreeSHAP | 1.000000432 | 1.39e-8 |
-| Metal quadrature (16 points) | 1.000000663 | 2.14e-8 |
+| Metal quadrature (16 points) | 1.000000086 | 2.76e-9 |
+
+For this constructed tree, the XGBoost CPU sum fell short of the raw
+prediction by about 0.051. The reference here is the analytic result.
+The timed benchmarks above measured agreement with CPU on other models.
 
 [The quadrature tests](../tests/test_quadrature.py) exercise this analytic
 case and the boundaries where the rule changes. The [algorithm notes](how-it-works.md)
@@ -285,20 +342,11 @@ explain the guarantee and FP32 rounding.
 
 ### Reproducing the three-way run
 
-Build and install this checkout in a Python environment with NumPy and the
-Python dependencies of XGBoost. Set `XGB` to a built XGBoost source checkout
-with its submodules. For the run above we used CMake flags
-`-DCMAKE_BUILD_TYPE=Release -DUSE_THREADPOOL=ON -DUSE_OPENMP=OFF`.
-`PYTHONPATH` selects the XGBoost package. The `--xgboost-source` flag records
-the commit. Check the printed library path to verify the loaded binary.
-
 ```bash
-python3 -m pip install .
-XGB=/path/to/xgboost
-PYTHONPATH="$XGB/python-package" python3 benchmarks/benchmark_quadrature.py \
-  --xgboost-source "$XGB" --rows 8192 --rounds 6 --warmup 2 --nthread 16 \
-  --output /tmp/quadrature.json
-PYTHONPATH="$XGB/python-package" python3 benchmarks/check_quadrature_accuracy.py
+python3 -m pip install . 'xgboost==3.4.1'
+python3 benchmarks/benchmark_quadrature.py --rows 8192 --rounds 6 --warmup 2 \
+  --nthread 16 --output /tmp/quadrature.json
+python3 benchmarks/check_quadrature_accuracy.py
 ```
 
 ## Historical results with XGBoost 3.1.2
@@ -383,9 +431,14 @@ python3 benchmarks/phase2_run.py build/phase2_benchmark /tmp/mts-bench/stress \
   --accumulations atomic,simdgroup,deterministic --rounds 3
 ```
 
-The real-data runner trains models on OpenML-style datasets, interleaves paired
-CPU/Metal calls, and records hashes, additivity, elementwise error, and exact UTC
-power windows:
+### Resampled training rows
+
+We also reran the [original real-data runner](../benchmarks/benchmark_mac.py)
+with stock XGBoost 3.4.1 and the fused Metal kernel. It trains on each full
+dataset and samples 10,000 training rows with replacement. Each case uses
+two warmups and five interleaved calls per engine. The [eight results](../benchmarks/results/realdata_m4max_xgb_3_4_1.json)
+report ratios of median times. We kept them separate from the held-out
+comparisons above.
 
 ```bash
 python3 benchmarks/benchmark_mac.py \

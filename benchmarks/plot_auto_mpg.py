@@ -1,5 +1,6 @@
 """Rebuild docs/auto-mpg.png with python3 benchmarks/plot_auto_mpg.py (requires Matplotlib)."""
 
+import argparse
 import json
 from pathlib import Path
 from statistics import median
@@ -20,11 +21,19 @@ def latency(seconds):
 
 
 def main():
-    data = json.loads((HERE / "results/auto_mpg_m4max_xgb_3_4_1.json").read_text())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--input", type=Path, default=HERE / "results/auto_mpg_m4max_xgb_3_4_1.json"
+    )
+    parser.add_argument(
+        "--output", type=Path, default=HERE.parent / "docs/auto-mpg.png"
+    )
+    args = parser.parse_args()
+    data = json.loads(args.input.read_text())
     series = [
         ("cpu", f"XGBoost {data['xgboost']} CPU", "#2268ba", "o"),
         ("v0.1.0", "Original Metal v0.1.0", "#ae540e", "s"),
-        ("optimized", "Optimized Quadrature-TreeSHAP", "#007b62", "D"),
+        ("optimized", "Fused Quadrature-TreeSHAP", "#007b62", "D"),
     ]
     rows = sorted(map(int, data["workloads"]))
     samples = [data["workloads"][str(n)]["samples_s"] for n in rows]
@@ -49,9 +58,12 @@ def main():
     )
     ax = fig.add_axes([0.12, 0.15, 0.555, 0.63], xscale="log", yscale="log")
     ax.set_xlim(rows[0] / 1.4, rows[-1])
-    ax.set_ylim(0.00025, 10)
+    ax.set_ylim(0.000075, 10)
     ax.set_xticks(rows, [f"{n:,}" for n in rows])
-    ax.set_yticks([0.001, 0.01, 0.1, 1, 10], ["1 ms", "10 ms", "100 ms", "1 s", "10 s"])
+    ax.set_yticks(
+        [0.0001, 0.001, 0.01, 0.1, 1, 10],
+        ["0.1 ms", "1 ms", "10 ms", "100 ms", "1 s", "10 s"],
+    )
     ax.minorticks_off()
     ax.spines[:].set_visible(False)
     ax.tick_params(length=0, pad=8, labelsize=11, colors=MUTED)
@@ -114,7 +126,7 @@ def main():
             fontsize=11,
         )
 
-    fig.savefig(HERE.parent / "docs/auto-mpg.png", dpi=180)
+    fig.savefig(args.output, dpi=180)
     plt.close(fig)
 
 
