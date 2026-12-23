@@ -3,18 +3,46 @@
 All notable changes to MetalTreeShap are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.2.0 — 2026-12-23
+
+### Changed
+
+- Quadrature-TreeSHAP is now the default for Python, C++ and the command-line
+  tools. For the original path weight recurrence, use `algorithm="treeshap"`,
+  `Algorithm::kTreeShap` or `--algorithm treeshap`. FP32 results can differ
+  slightly between algorithms.
+- Atomic quadrature shares work across paths in a tree. The host selects the
+  fused or compact Metal kernel for each model and batch. Paths that cannot
+  share work still use direct integration. Rebuild custom shaders or metallibs
+  from this release to use both tree kernels.
+
+### Added
+
+- Adaptive quadrature supports all three accumulation modes and up to 31
+  distinct features per path. `quadrature_points` reports the maximum order
+  for direct integration.
+- Use `tree_kernel="auto"` (default), `"fused"` or `"compact"` in Python,
+  or `--tree-kernel` in the native tools. `last_timings["tree_kernel"]`
+  reports the actual dispatch.
+- The Python binding reuses output buffers after their last NumPy view is
+  released. Each explainer retains at most 320 MiB of idle output buffers.
+  Call `trim_buffers()` to release them.
 
 ### Performance
 
-- The default atomic Quadrature-TreeSHAP kernel walks whole trees instead of
-  separate paths. It updates the output once per split, evaluates subtrees of up to
-  three splits with one table lookup and assigns one or two rows to each lane. On an
-  M4 Max it was 2.51× faster than the preceding kernel across 14 models and five batch
-  sizes, and 4.91× faster at 8,192 rows. `rows_per_simdgroup` and
-  `threads_per_threadgroup` do not affect this kernel. Paths without common prefixes
-  still run direct quadrature, for which the host selects smaller row banks for small
-  models and wide outputs.
+- On an M4 Max, automatic dispatch improved 66 of 70 paired cases over
+  the previous fused implementation. At 8,192 rows, the geometric mean
+  speedup was 1.22× across 14 models. See the [benchmark results](docs/performance.md#adaptive-kernel-dispatch)
+  for the full comparisons, including stock XGBoost 3.4.1.
+
+### Fixed
+
+- Read DART weights stored inside `gradient_booster.model` by XGBoost 3.4+
+  so both algorithms scale leaf values correctly. Older layouts remain supported.
+
+## 0.1.1 — 2026-07-21
+
+### Performance
 
 - The output prefill (zeros + per-group bias) now runs on the GPU via a
   `fill_output_bias` kernel, and the Python binding allocates the result page-aligned
@@ -58,10 +86,6 @@ All notable changes to MetalTreeShap are documented here. The project follows
 
 ### Changed
 
-- Adaptive Quadrature-TreeSHAP is the default Metal algorithm for Python,
-  C++ and the command-line tools. Select the original implementation with
-  `algorithm="treeshap"`, `Algorithm::kTreeShap` or `--algorithm treeshap`.
-  The two algorithms can differ slightly in their FP32 results.
 - The README is rewritten for users of the library as it stands — what it does, the
   GPUTreeShap lineage, installation, usage (including `shap`-package integration),
   execution modes, honest paired performance figures, and the Apple trademark
@@ -72,11 +96,6 @@ All notable changes to MetalTreeShap are documented here. The project follows
 
 ### Added
 
-- Adaptive Gauss–Legendre integration for first-order contributions supports
-  all three accumulation modes.
-  `explainer.quadrature_points` reports the largest order selected per model.
-- A paired [three-way benchmark](benchmarks/benchmark_quadrature.py) with
-  per-path order counts, wall times, attribution errors and margin checks.
 - Trademark attribution for Metal (Apple Inc.) and XGBoost in the README and NOTICE,
   with an explicit no-affiliation statement, following Apple's international credit-line
   format.
@@ -100,8 +119,6 @@ All notable changes to MetalTreeShap are documented here. The project follows
 
 ### Fixed
 
-- Read DART weights stored inside `gradient_booster.model` by XGBoost 3.4+
-  so both backends scale leaf values correctly. Older layouts remain supported.
 - Complex-input screening no longer routes fully-typed pandas/adapter inputs through
   the lossless element-scanning materialization: declared non-object dtypes cannot
   hide complex scalars, so typed inputs keep the single coerced conversion (nullable

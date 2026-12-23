@@ -26,8 +26,8 @@ return `(rows, features + 1)` and multiclass models return
 
 ## Choosing an algorithm
 
-Both `from_xgboost` and `from_paths` default to `algorithm="quadrature"` in
-this checkout. To use the original path weight recurrence from
+Since version 0.2.0, `from_xgboost` and `from_paths` default to
+`algorithm="quadrature"`. To use the original path weight recurrence from
 [GPUTreeShap](https://arxiv.org/abs/2010.13972), pass `algorithm="treeshap"`.
 The same choice is available in `metal_cli` and `phase2_benchmark` with
 `--algorithm treeshap`.
@@ -52,7 +52,7 @@ print(explainer.last_timings["tree_kernel"])  # fused, compact, pathwise or none
 To select a kernel explicitly, pass `tree_kernel="fused"` or
 `tree_kernel="compact"` to either constructor, or use `--tree-kernel` in
 the native tools. Other accumulation modes integrate individual paths.
-See [how it works](docs/how-it-works.md#choosing-a-tree-program) for fallback
+See [how it works](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/how-it-works.md#choosing-a-tree-program) for fallback
 behavior and the quadrature rules. Rebuild older custom shaders or metallibs
 from current source to use both kernels.
 
@@ -68,7 +68,7 @@ from current source to use both kernels.
 Install the published wheel from PyPI:
 
 ```bash
-python3 -m pip install metal-treeshap
+python3 -m pip install --upgrade metal-treeshap
 ```
 
 To build the wheel from a source checkout instead:
@@ -136,7 +136,7 @@ persistent buffers a long-lived explainer retains after a peak batch.
 | mode | behavior | when to use |
 |---|---|---|
 | `atomic` *(default)* | fastest; float atomics make reruns differ at ~1e-6 | throughput |
-| `deterministic` | fixed-order Kahan reduction; **bit-identical** reruns, tighter accuracy, but [much slower](docs/performance.md#tuning) on large models | reproducible pipelines, caching, audits |
+| `deterministic` | fixed-order Kahan reduction; **bit-identical** reruns, tighter accuracy, but [much slower](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/performance.md#tuning) on large models | reproducible pipelines, caching, audits |
 | `simdgroup` | SIMD pre-aggregation experiment | exploring other GPUs/models |
 
 ```python
@@ -150,7 +150,7 @@ constructor accepts pre-extracted path elements for non-XGBoost sources.
 
 ## Performance
 
-On an Apple M4 Max, automatic dispatch beat the [previous fused version](docs/performance.md#adaptive-kernel-dispatch)
+On an Apple M4 Max, automatic dispatch beat the [previous fused version](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/performance.md#adaptive-kernel-dispatch)
 in **66 of 70** paired cases. Across 14 models it was **1.05×** as fast at
 one row and **1.22×** at 8,192 rows. All 14 improved at 8,192 rows.
 The largest slowdown in this run was 1.1%.
@@ -169,7 +169,7 @@ It was **33.8× faster** than the
 Auto mode selected the fused kernel at 392 rows and the compact kernel at
 8,000 and 64,000 rows.
 
-![Auto MPG median times for XGBoost CPU, original Metal and adaptive quadrature. Adaptive quadrature took 0.459 ms, 0.826 ms and 6.417 ms at 392, 8,000 and 64,000 rows.](docs/auto-mpg.png)
+![Auto MPG median times for XGBoost CPU, original Metal and adaptive quadrature. Adaptive quadrature took 0.459 ms, 0.826 ms and 6.417 ms at 392, 8,000 and 64,000 rows.](https://raw.githubusercontent.com/tabulai/metal-treeshap/v0.2.0/docs/auto-mpg.png)
 
 We followed the [original Auto MPG notebook](https://github.com/tunguz/TabularBenchmarks/blob/52cfeae9d433ec0d1d0f4cfdbdf944761e405c3e/datasets/auto/scripts/auto_shap_cpu_vs_gpu.ipynb)
 and trained the shared model with XGBoost 3.1.2 on 314 rows. The smallest
@@ -179,8 +179,8 @@ to fill the two larger batches.
 Both axes use logarithmic scales. The lines connect median times from
 three interleaved runs after one warmup per implementation. The speedups
 are ratios of those medians within this run. See the
-[raw timings](benchmarks/results/auto_mpg_m4max_xgb_3_4_1.json) and
-[instructions to reproduce the chart](docs/performance.md#reproducing-auto-mpg).
+[raw timings](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/benchmarks/results/auto_mpg_m4max_xgb_3_4_1.json) and
+[instructions to reproduce the chart](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/performance.md#reproducing-auto-mpg).
 
 ### Stock XGBoost 3.4.1 vs Metal at 8,192 rows
 
@@ -197,7 +197,7 @@ depth of 8, automatic dispatch achieved a **106.09×** geometric mean speedup.
 
 Times are medians. We divided CPU time by Metal time within each pair
 and took the median of those ratios, so the reported speedups can differ
-from the ratios of the displayed times. [Call order affected latency](docs/performance.md#how-the-cpu-comparisons-were-measured),
+from the ratios of the displayed times. [Call order affected latency](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/performance.md#how-the-cpu-comparisons-were-measured),
 especially on Fashion-MNIST.
 
 ### How batch size affects speedup
@@ -212,19 +212,19 @@ the four datasets. Values below 1× favor CPU.
 | **All eight** | **0.93×** | **2.54×** | **7.71×** | **14.87×** | **32.72×** |
 
 Metal was faster on all eight models at 1,024 and 8,192 rows. Across
-the [70 paired cases](benchmarks/results/quadrature_cpu_m4max.csv),
+the [70 paired cases](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/benchmarks/results/quadrature_cpu_m4max.csv),
 including six synthetic workloads, the largest absolute difference
 in a SHAP value was below 4.39e-5.
 
-A separate [three-way sweep across 15 batch sizes](docs/performance.md#real-datasets-and-batch-sizes)
+A separate [three-way sweep across 15 batch sizes](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/performance.md#real-datasets-and-batch-sizes)
 trained fresh models with XGBoost 3.4.1. At 8,192 rows, adaptive quadrature
 averaged **59.89×** the CPU throughput across those eight models. The models
 and call order differ from the saved-model comparison above. See also the
-[six synthetic workloads](docs/performance.md#synthetic-workloads-versus-xgboost-341).
+[six synthetic workloads](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/performance.md#synthetic-workloads-versus-xgboost-341).
 
 ## Examples
 
-Three executed notebooks in [`examples/`](examples/README.md): a quickstart, a paired
+Three executed notebooks in [`examples/`](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/examples/README.md): a quickstart, a paired
 CPU-vs-GPU benchmark, and a tour of the execution modes and tuning knobs.
 
 ## Development
@@ -238,14 +238,14 @@ python3 tests/test_vs_xgboost.py build/reference_cli   # golden tests vs xgboost
 The portable C++ core (path preprocessing, CPU reference oracle) builds and tests on
 any platform; the Metal targets and differential fixture tests require Apple Silicon.
 `python -m pytest` runs the importable suites; script-style suites print their own
-invocation instructions. See [docs/how-it-works.md](docs/how-it-works.md) for the
-architecture and [RELEASING.md](RELEASING.md) for the release process.
+invocation instructions. See [docs/how-it-works.md](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/docs/how-it-works.md) for the
+architecture and [RELEASING.md](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/RELEASING.md) for the release process.
 
 ## License and attribution
 
 Apache-2.0. This project is a port of NVIDIA's
 [GPUTreeShap](https://github.com/rapidsai/gputreeshap) and retains its algorithmic
-structure (see [NOTICE](NOTICE)). The TreeSHAP algorithm is due to Lundberg, Erion &
+structure (see [NOTICE](https://github.com/tabulai/metal-treeshap/blob/v0.2.0/NOTICE)). The TreeSHAP algorithm is due to Lundberg, Erion &
 Lee ([arXiv:1802.03888](https://arxiv.org/abs/1802.03888)); the GPU formulation to
 Mitchell, Frank & Holmes ([arXiv:2010.13972](https://arxiv.org/abs/2010.13972)).
 Apple's [metal-cpp](https://github.com/apple/metal-cpp) headers are vendored under
