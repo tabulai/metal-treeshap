@@ -23,12 +23,14 @@ int main() {
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <random>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "../reference/reference_shap.h"
+#include "random_paths.h"
 
 using namespace metal_treeshap;
 
@@ -82,6 +84,89 @@ void CheckClose(const std::vector<float>& actual, const std::vector<float>& expe
     }
   }
   ++checks;
+}
+
+// The fused tree program on random forests, for batches and tiles around the sizes at which
+// the layout, the number of rows per lane and the device of the transposing passes change.
+void TestTreePrograms(Explainer& explainer) {
+  std::mt19937 rng(42);
+  const testing::ForestOptions forests[] = {
+      {.trees = 3, .max_depth = 2, .features = 3},                 // stays on the CPU longest
+      {.trees = 40, .max_depth = 7, .features = 12, .groups = 3},  // several orders
+      {.trees = 3, .max_depth = 25, .features = 60, .leaf_chance = 0.4},
+      {.trees = 20, .max_depth = 8, .features = 3, .dropped_leaves = 0.2},
+  };
+  for (const auto& options : forests) {
+    const auto paths = testing::RandomPaths(rng, options);
+    const auto features = static_cast<size_t>(options.features);
+    const auto groups = static_cast<size_t>(options.groups);
+    const std::vector<double> intercepts(groups, 0.375);
+    constexpr size_t max_rows = 1300;
+    const auto X = testing::RandomRows(rng, paths, max_rows, features);
+    const size_t stride = groups * (features + 1);
+    const Preprocessed pp = Preprocess(paths, groups, features);
+    std::vector<float> expected(max_rows * stride);
+    ShapReference(DenseDataset{X.data(), max_rows, features}, pp, groups, expected.data(),
+                  intercepts);
+
+    auto shared = explainer.Compile(paths, groups, features, intercepts);
+    auto blitted =
+        explainer.Compile(paths, groups, features, intercepts, ModelStorageMode::kPrivate);
+    Check(shared->tree_program() && blitted->tree_program(), "forest was not fused");
+    auto run = [&](const CompiledModel& model, size_t rows, size_t tile) {
+      explainer.set_atomic_tile_rows(tile);
+      std::vector<float> actual(rows * stride + 1, -77.0f);
+      const auto tm = explainer.Explain(model, X.data(), rows, actual.data());
+      Check(tm.atomic_tile_rows <= (tile ? tile : rows) &&
+                tm.atomic_tiles == (rows + tm.atomic_tile_rows - 1) / tm.atomic_tile_rows,
+            "tree tile metadata mismatch");
+      Check(actual.back() == -77.0f, "wrote past the output");
+      actual.pop_back();
+      CheckClose(actual, {expected.begin(), expected.begin() + static_cast<long>(actual.size())},
+                 1e-4f, "tree program/reference mismatch");
+    };
+    for (size_t rows : {size_t{1}, size_t{2}, size_t{31}, size_t{32}, size_t{33}, size_t{63}, size_t{64},
+                        size_t{65}, size_t{97}, max_rows}) {
+      run(*shared, rows, 0);
+      run(*blitted, rows, 0);
+      if (rows > 97) continue;
+      for (size_t tile : {1, 31, 32, 33, 64}) run(*shared, rows, tile);
+    }
+    run(*shared, max_rows, 300);
+    explainer.TrimPersistentBuffers();
+    run(*shared, 5, 0);
+    explainer.set_atomic_tile_rows(0);
+
+    // Overlapping X and output, across several tiles that run on the GPU.
+    const size_t page = static_cast<size_t>(getpagesize());
+    const size_t bytes = (max_rows * stride * sizeof(float) + page - 1) / page * page;
+    void* raw = nullptr;
+    Check(posix_memalign(&raw, page, bytes) == 0, "alias allocation failed");
+    auto* alias = static_cast<float*>(raw);
+    std::copy(X.begin(), X.end(), alias);
+    explainer.set_atomic_tile_rows(250);
+    const auto tm = explainer.Explain(*shared, alias, max_rows, alias, bytes, bytes);
+    explainer.set_atomic_tile_rows(0);
+    Check(!tm.x_zero_copy && tm.output_zero_copy && tm.atomic_tiles == 6,
+          "aliased tree run used unexpected buffers");
+    CheckClose({alias, alias + expected.size()}, expected, 1e-4f, "aliased tree run mismatch");
+    std::free(raw);
+
+    // All modes of a fused model, and atomic mode for a model compiled for another one.
+    std::vector<float> actual(64 * stride);
+    const std::vector<float> head(expected.begin(),
+                                  expected.begin() + static_cast<long>(actual.size()));
+    for (auto mode : {AccumulationMode::kSimdgroup, AccumulationMode::kDeterministic}) {
+      explainer.set_accumulation_mode(mode);
+      explainer.Explain(*shared, X.data(), 64, actual.data());
+      CheckClose(actual, head, 1e-4f, "fused model failed in another mode");
+    }
+    auto unfused = explainer.Compile(paths, groups, features, intercepts);
+    explainer.set_accumulation_mode(AccumulationMode::kAtomic);
+    Check(!unfused->tree_program(), "deterministic model built a tree program");
+    explainer.Explain(*unfused, X.data(), 64, actual.data());
+    CheckClose(actual, head, 1e-4f, "unfused atomic mismatch");
+  }
 }
 
 }  // namespace
@@ -318,6 +403,8 @@ int main(int argc, char** argv) {
     CheckClose(alias_out, expected, 3e-6f, "aliased-buffer output mismatch");
     std::free(alias_raw);
   }
+
+  TestTreePrograms(explainer);
 
   // The deterministic scratch budget is a strict RETAINED cap across both scratch
   // buffers. Switching from a partials-heavy model to a chunks-heavy one must not

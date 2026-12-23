@@ -9,6 +9,9 @@ used XGBoost's native thread pool at [`7b151b52b`](https://github.com/dmlc/xgboo
 Each run paired its own CPU and Metal timings. The two runs used identical
 saved models, input rows and Metal binaries, as recorded by their hashes.
 
+Both runs predate the [fused tree program](#faster-atomic-quadrature), so they
+understate the current kernel.
+
 The [combined CSV](../benchmarks/results/quadrature_cpu_m4max.csv) covers
 all 140 cases. At 8,192 rows, geometric mean speedups across the eight
 real-data models were **19.46×** against stock and **22.20×** against the
@@ -41,55 +44,58 @@ For one row, both CPU builds beat Metal on all four small models. At
 
 ## Faster atomic quadrature
 
-On an Apple M4 Max, the new default delivered **1.63× throughput** over
-[the preceding quadrature implementation at `cc8b0ce`](https://github.com/tabulai/metal-treeshap/commit/cc8b0ceb5382cb723a1f908938c60bc964f0a401)
-across 70 model and batch-size combinations. This is the equal-weight
-geometric mean of the speedups below. **34 of 70** reached 1.50×.
-Single-row calls averaged 1.02×. Batch size and model shape matter,
-especially on small models where dispatch and output allocation take up
-much of each call.
+On an Apple M4 Max, the [fused tree program](how-it-works.md#fused-tree-program-in-atomic-mode)
+delivered **2.51× throughput** over the preceding kernel with cached path
+integrals (`0bbf1b8`) across 70 model and batch-size combinations. This is the
+equal-weight geometric mean of the speedups below. At 8,192 rows it was
+**4.91×**, and between 4.4× and 14.1× on the ten larger models.
 
 | Model | 1 row | 32 | 256 | 1,024 | 8,192 |
 |---|---:|---:|---:|---:|---:|
-| Shallow | 1.01× | 1.04× | 1.28× | 1.32× | 1.74× |
-| Stress | 0.98× | 1.45× | 3.26× | 3.61× | 3.84× |
-| Wide | 1.02× | 1.40× | 1.99× | 2.32× | 2.57× |
-| Multiclass | 1.02× | 2.03× | 2.69× | 2.91× | 3.38× |
-| Deep | 1.01× | 1.58× | 2.31× | 2.37× | 2.48× |
-| Depth 24 | 1.01× | 1.14× | 1.45× | 1.52× | 1.54× |
-| Adult, medium | 1.01× | 1.24× | 2.58× | 3.50× | 4.12× |
-| California Housing, medium | 1.02× | 1.09× | 2.71× | 3.39× | 3.82× |
-| Covertype, medium | 1.04× | 2.01× | 2.67× | 3.00× | 3.34× |
-| Fashion-MNIST, medium | 1.02× | 1.36× | 1.47× | 1.61× | 1.73× |
-| Adult, small | 1.08× | 1.09× | 1.93× | 1.68× | 1.41× |
-| California Housing, small | 1.03× | 1.09× | 1.86× | 1.56× | 1.31× |
-| Covertype, small | 1.04× | 1.07× | 1.71× | 1.43× | 1.11× |
-| Fashion-MNIST, small | 1.00× | 1.02× | 1.11× | 1.04× | 1.01× |
-| **Geometric mean** | 1.02× | 1.29× | 1.98× | 2.07× | 2.14× |
+| Shallow | 1.17× | 1.29× | 1.64× | 1.93× | 4.40× |
+| Stress | 1.04× | 1.80× | 3.23× | 5.15× | 6.20× |
+| Wide | 1.20× | 1.61× | 4.19× | 7.95× | 11.80× |
+| Multiclass | 1.34× | 1.90× | 5.33× | 9.23× | 11.38× |
+| Deep | 1.21× | 3.10× | 6.76× | 8.93× | 10.56× |
+| Depth 24 | 1.07× | 2.45× | 5.67× | 7.91× | 10.77× |
+| Adult, medium | 1.09× | 1.39× | 2.28× | 3.70× | 6.51× |
+| California Housing, medium | 1.02× | 1.81× | 2.83× | 4.47× | 6.74× |
+| Covertype, medium | 1.11× | 1.92× | 5.15× | 7.69× | 9.60× |
+| Fashion-MNIST, medium | 0.94× | 3.53× | 9.37× | 12.90× | 14.10× |
+| Adult, small | 1.09× | 1.19× | 1.14× | 1.14× | 1.04× |
+| California Housing, small | 1.09× | 1.19× | 1.16× | 1.17× | 1.03× |
+| Covertype, small | 1.08× | 1.17× | 0.94× | 1.03× | 1.13× |
+| Fashion-MNIST, small | 1.11× | 1.05× | 1.06× | 1.34× | 1.60× |
+| **Geometric mean** | 1.11× | 1.69× | 2.80× | 3.85× | 4.91× |
+
+Small calls gain little, because dispatch and output allocation take up most of
+their time. Two of the 70 cases were about 6% slower: one row on the medium
+Fashion-MNIST model and 256 rows on the small Covertype model. A lane of the
+fused kernel is a row, so a single row uses one lane of every SIMD-group.
 
 These are medians of eight paired baseline / optimized wall-time ratios.
 Each pair times the same Python `shap_values` call, including output
 allocation, on the same contiguous FP32 input. Both wheels used their
-default row-bank settings and atomic quadrature. The run alternated which
+default settings and atomic quadrature. The run alternated which
 wheel went first after two untimed calls per wheel and batch size. Each
 wheel loaded its own shader and native extension. The 14 models consist
 of six synthetic cases and two sizes of each of the four real datasets
-described below. The [raw report](../benchmarks/results/quadrature_ab_m4max_cc8b0ce.json)
+described below. The [raw report](../benchmarks/results/quadrature_ab_m4max_0bbf1b8.json)
 records individual samples, call order, hashes, model setup and errors.
 
-Training, model compilation and cache construction are outside the timers.
-The [cache](how-it-works.md#cached-integrals-in-the-atomic-kernel) can add
-up to 128 MiB of persistent storage per model. Setup was measured only
-once per wheel and model, so the individual compile times are indicative.
-Reuse the compiled explainer across batches to amortize that cost.
+Training and model compilation are outside the timers. Compiling a model took
+about as long as before. The shader has more entry points, which added 110 to
+140 ms the first time macOS compiled it.
 
 Every timed result was checked elementwise against its paired result
-and summed in FP64 against XGBoost 3.6.0-dev (`7b151b52b`) raw margins.
-The maximum absolute difference between wheels was 5.87e-5. The largest
-optimized sum-to-margin error was 6.33e-5. The acceptance limit was
-1e-3 for each check. A separate check of the release wheel against
-XGBoost CPU `pred_contribs=True` on the first 128 rows of each model
-gave a maximum absolute difference of 3.15e-5.
+and summed in FP64 against XGBoost 3.4.1 raw margins.
+The maximum absolute difference between wheels was 7.68e-5. The largest
+sum-to-margin error was 4.46e-5, compared with 6.61e-5 for the baseline. The
+acceptance limit was 1e-3 for each check.
+
+An [earlier run](../benchmarks/results/quadrature_ab_m4max_cc8b0ce.json) of the
+same design measured the baseline above against `cc8b0ce`, which integrated
+every path on the GPU. The cached integrals were 1.63× faster on average.
 
 ### Reproducing the paired run
 
@@ -99,7 +105,7 @@ domain lets both native extensions coexist in one Python process.
 
 ```bash
 mkdir -p build-ab/before
-git archive cc8b0ce | tar -x -C build-ab/before
+git archive 0bbf1b8 | tar -x -C build-ab/before
 python3 -m build --wheel --outdir "$PWD/build-ab/old-dist" build-ab/before
 CXXFLAGS="-DNB_DOMAIN=metal_ab_candidate" python3 -m build --wheel --outdir build-ab/new-dist
 python3 -m zipfile -e build-ab/old-dist/*.whl build-ab/old
@@ -113,8 +119,8 @@ python3 benchmarks/benchmark_quadrature_ab.py \
 
 ## Real datasets and batch sizes
 
-The comparisons against XGBoost and original TreeSHAP below predate the
-integral cache. The paired results above isolate the new optimizations.
+The comparisons against XGBoost and original TreeSHAP below predate both the
+integral cache and the fused tree program.
 
 We measured 120 combinations of dataset, model size and batch size on an
 Apple M4 Max. The XGBoost baseline was a Release build of
@@ -309,7 +315,7 @@ Sustained, paired, randomized A/B measurements on an Apple M4 Max (macOS 26), ag
 | wide | 256 features | 3.06 s | 0.213 s | **14.4×** |
 | multiclass | 8 classes | 9.27 s | 0.594 s | **15.6×** |
 
-The deterministic mode (bit-repeatable output) measures ~1.8× the atomic mode's time
+In this run the deterministic mode (bit-repeatable output) took ~1.8× the atomic mode's time
 on the stress workload and much closer on wide/multiclass models, whose many output
 cells keep its reducer parallel.
 
@@ -342,19 +348,26 @@ timing; deterministic runs additionally assert one output hash per configuration
 ## Tuning
 
 The defaults use atomic accumulation, 256-thread threadgroups, shared model
-storage and a full dispatch. Atomic quadrature chooses 16 rows per SIMD-group
-for models with at most 64 bins. For larger models it chooses 32 rows if the
-output has at least 4,096 values per row including biases, or 256 otherwise.
-Other modes default to 256. Pass an explicit `rows_per_simdgroup` to override
-the selection. These choices were measured on an M4 Max.
+storage and row tiles sized by the library. These choices were measured on an
+M4 Max.
+
+Atomic quadrature of tree models runs the
+[fused tree program](how-it-works.md#fused-tree-program-in-atomic-mode), which has
+its own layout. `rows_per_simdgroup` and `threads_per_threadgroup` do not affect
+it. They apply to the other modes, to `algorithm="treeshap"` and to paths without
+common prefixes. The default is 256 rows. Atomic quadrature without a tree program
+uses 16 rows for models with at most 64 bins, or 32 rows if the output has at least
+4,096 values per row including biases.
 
 - `explainer.last_timings` reports GPU time, zero-copy state, and the tiling actually
   used — measure before and after.
 - `accumulation="deterministic"` buys bit-identical reruns and tighter reduction
   accuracy. Its `deterministic_scratch_mib` budget changes tiling and leaves
-  the output bits unchanged.
-- Row-tiling experiments (`atomic_tile_rows`) did not beat full dispatch on any
-  measured workload family; the knob remains for other hardware.
+  the output bits unchanged. It cannot use the fused tree program. At 2,048 rows it
+  took 35 to 45 times as long as atomic mode on three of the larger models above
+  (stress, deep and medium Adult).
+- `atomic_tile_rows` sets an upper limit for the rows per tile. The fused tree
+  program picks smaller tiles by itself for models with many outputs.
 
 ## Reproducing the earlier benchmarks
 

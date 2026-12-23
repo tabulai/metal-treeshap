@@ -24,6 +24,7 @@ add_executable(test_preprocess tests/test_preprocess.cpp)
 add_executable(test_property tests/test_property_additivity.cpp)
 add_executable(test_csv_io tests/test_csv_io.cpp)
 add_executable(test_deterministic_plan tests/test_deterministic_plan.cpp)
+add_executable(test_tree_program tests/test_tree_program.cpp)
 add_executable(reference_cli src/main_reference.cpp)
 
 enable_testing()
@@ -32,6 +33,7 @@ add_test(NAME preprocess COMMAND test_preprocess)
 add_test(NAME property_additivity COMMAND test_property)
 add_test(NAME csv_io COMMAND test_csv_io)
 add_test(NAME deterministic_plan COMMAND test_deterministic_plan)
+add_test(NAME tree_program COMMAND test_tree_program)
 add_test(NAME reference_cli_validation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_reference_cli.py

@@ -41,9 +41,8 @@ print(explainer.quadrature_points)  # largest rule used by any path
 The default implementation chooses 1, 2, 4, 8, or 16 Gauss–Legendre points per path after
 merging repeated splits. This integrates the SHAP polynomial exactly in real
 arithmetic for every supported path (up to 31 distinct features). GPU operations
-use FP32. For atomic quadrature, the host caches eligible path integrals
-at compile time (up to 128 MiB per model). Small calls and uncached paths
-use direct quadrature. Both algorithms support all three accumulation modes.
+use FP32. In the default atomic mode, a fused kernel walks whole trees, which
+shares work between paths. Both algorithms support all three accumulation modes.
 See [how it works](docs/how-it-works.md) for the degree bound and implementation.
 If you supply a custom shader or metallib built before quadrature support,
 rebuild it from the current source or select `treeshap`.
@@ -128,7 +127,7 @@ persistent buffers a long-lived explainer retains after a peak batch.
 | mode | behavior | when to use |
 |---|---|---|
 | `atomic` *(default)* | fastest; float atomics make reruns differ at ~1e-6 | throughput |
-| `deterministic` | fixed-order Kahan reduction; **bit-identical** reruns, tighter accuracy | reproducible pipelines, caching, audits |
+| `deterministic` | fixed-order Kahan reduction; **bit-identical** reruns, tighter accuracy, but [much slower](docs/performance.md#tuning) on large models | reproducible pipelines, caching, audits |
 | `simdgroup` | SIMD pre-aggregation experiment | exploring other GPUs/models |
 
 ```python
@@ -146,6 +145,11 @@ We timed Metal against XGBoost's CPU `predict(pred_contribs=True)` on an
 Apple M4 Max. Each comparison used the same model and input rows across
 implementations. We measured repeated calls after warmup, excluding
 training, Metal model compilation and DMatrix creation.
+
+These CPU comparisons predate the current fused kernel, which was
+[2.51× faster](docs/performance.md#faster-atomic-quadrature) than the Metal
+implementation measured here across 14 models and five batch sizes, and 4.91×
+faster at 8,192 rows.
 
 ### Auto MPG with 400 trees
 
@@ -201,9 +205,7 @@ the largest absolute difference in a SHAP value was below 6.8e-5.
 
 See the [timings and setup costs](benchmarks/results/quadrature_cpu_m4max.csv)
 and [measurement details](docs/performance.md#optimized-quadrature-versus-xgboost-cpu).
-A separate [comparison with the previous Metal quadrature implementation](docs/performance.md#faster-atomic-quadrature)
-measured a **1.63×** geometric mean speedup across 14 models and five batch
-sizes. The [earlier three-way benchmark](docs/performance.md#real-datasets-and-batch-sizes)
+The [earlier three-way benchmark](docs/performance.md#real-datasets-and-batch-sizes)
 also covers the original Metal TreeSHAP kernel.
 
 ## Examples

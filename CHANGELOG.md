@@ -7,11 +7,14 @@ All notable changes to MetalTreeShap are documented here. The project follows
 
 ### Performance
 
-- The default atomic Quadrature-TreeSHAP kernel shares precomputed integrals
-  across features and rows. The cache uses up to 128 MiB per model. Larger
-  paths and tiny batches can still run direct quadrature. The host selects
-  smaller row banks for small models and wide outputs. An explicit
-  `rows_per_simdgroup` still takes precedence.
+- The default atomic Quadrature-TreeSHAP kernel walks whole trees instead of
+  separate paths. It updates the output once per split, evaluates subtrees of up to
+  three splits with one table lookup and assigns one or two rows to each lane. On an
+  M4 Max it was 2.51× faster than the preceding kernel across 14 models and five batch
+  sizes, and 4.91× faster at 8,192 rows. `rows_per_simdgroup` and
+  `threads_per_threadgroup` do not affect this kernel. Paths without common prefixes
+  still run direct quadrature, for which the host selects smaller row banks for small
+  models and wide outputs.
 
 - The output prefill (zeros + per-group bias) now runs on the GPU via a
   `fill_output_bias` kernel, and the Python binding allocates the result page-aligned

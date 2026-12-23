@@ -189,9 +189,9 @@ class QuadratureTests(unittest.TestCase):
             np.testing.assert_array_equal(actual, explicit(X))
             np.testing.assert_allclose(actual, expected, atol=1e-6)
 
-    def test_atomic_subset_tables_all_masks(self):
-        # One full and one partial bin. The repeated split leaves 10 distinct
-        # features, so the first path exercises every mask for the 8-point rule.
+    def test_atomic_all_masks(self):
+        # The repeated split leaves 10 distinct features, so the rows cover every
+        # outcome of the first path. No two paths share a prefix.
         paths = []
         for i, depth in enumerate((10, 9, 7, 5, 4, 2)):
             lo, hi = (-inf, 0) if i % 2 else (0, inf)
@@ -220,9 +220,9 @@ class QuadratureTests(unittest.TestCase):
                 for n in (31, 32, 33, len(X)):
                     np.testing.assert_allclose(model(X[:n]), expected[:n], atol=2e-6)
 
-    def test_atomic_subset_fallback(self):
-        # Adjacent bins include a depth-14 path, a zero cover, a tiny cover
-        # product and eligible paths. Deterministic mode integrates directly.
+    def test_atomic_extreme_covers(self):
+        # Includes a depth-14 path, a zero cover and a tiny cover product.
+        # Deterministic mode integrates each path separately.
         paths = []
         for i, z in enumerate((0.75, 0.5, 0.0, 0.25, 1e-39, 0.375, 0.625, 0.875)):
             depth = 14 if i == 0 else 10

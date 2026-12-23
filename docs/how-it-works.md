@@ -85,52 +85,66 @@ avoids estimating an error tolerance.
 |---|---:|---:|---:|---:|---:|---:|
 | Integration points | 0 | 1 | 2 | 4 | 8 | 16 |
 
-### Cached integrals in the atomic kernel
+### Fused tree program in atomic mode
 
-A fixed path has only two outcomes per feature. Let $S$ be the set of
-features whose splits pass. During model compilation the host evaluates
-one table per eligible path, using the same quadrature order as above.
+A tree with $L$ leaves has about $L$ times its depth path elements, but only
+$L-1$ splits. The default atomic mode therefore puts the shared prefixes of the
+paths back together and walks whole trees. During model compilation the host
+turns the paths into a stream of instructions and lookup tables. The format and
+the compiler are in [`tree_program.h`](../include/metal_treeshap/tree_program.h).
+
+Let $f_j(t)=(1-t)z_j+t o_j$, where $z_j$ and $o_j$ cover the splits on feature
+$j$ down to some point of a path. One depth-first pass per row keeps two values
+at each quadrature node $t_k$:
+
+- $P(t_k)$, the product of the factors on the way down, times the node's weight
+- $S(t_k)$, the sum of $v P(t_k)$ over the leaves below, on the way back up
+
+A split on feature $j$ with children $c$ then needs a single output update.
 
 $$
-B(M) = \sum_k \frac{w_k}{1-t_k}
-       \prod_j \left((1-t_k)z_j + t_k \, \mathbf{1}_{j\in M}\right).
+\Delta\phi_j = \sum_k \sum_c S_c(t_k)
+  \left[\frac{o_j-z_j}{f_j(t_k)}\bigg|_{c} -
+        \frac{o_j-z_j}{f_j(t_k)}\bigg|_{\text{before the split}}\right].
 $$
 
-For feature $i$, choose $M=S\setminus\{i\}$. Its factor is $(1-t_k)z_i$,
-so the denominator cancels and the remaining polynomial still has degree
-at most $d-1$. This gives
+The differences telescope along each path to equation 7, also for features that
+occur several times. The bracket depends only on the model and on one of three
+states: the row goes left, it goes right, or an earlier split on the same
+feature already sent it elsewhere. The host tabulates every state in FP64, so
+the kernel has no divisions and never sees a zero cover.
 
-$$
-\phi_i = v B(M) \times
-\begin{cases}
-(1-z_i)/z_i & i\in S,\\
--1 & i\notin S.
-\end{cases}
-$$
+The kernel combines this with several fusions and layout changes.
 
-The GPU evaluates the splits and uses a single SIMD ballot to capture
-the hit mask for all cached paths in a bin. Each feature lane extracts
-its path mask, clears its own bit, loads one value and accumulates its
-contribution in the same kernel. Clearing a bit makes the full-set entry
-unreachable. All $d$ features share $2^d-1$ FP32 values.
+- **Rows as lanes.** Each lane owns one row, or two for up to four nodes. All
+  lanes follow the same instructions, so there are no shuffles or divergent
+  branches, and 32 or 64 rows share each instruction fetch.
+- **Fused subtrees.** A subtree of at most three splits is one table lookup. The
+  joint state of its splits selects the sums over all its leaves and the
+  contributions of all its splits.
+- **Transposed buffers.** One pass stores the used features by column in blocks
+  of 32 rows and clears the sums. A last pass transposes the sums back and
+  writes the zeros and the bias. Feature loads and atomic updates are contiguous
+  across the lanes. For small batches the CPU does both passes.
+- **Integer keys.** Features become integers with the same order as the floats.
+  One subtraction and two unsigned comparisons give the state, and infinities
+  and missing values need no extra work in the common case.
+- **Order per piece.** Trees are cut into pieces of about 96 splits, which run
+  in parallel and repeat only their common prefix. Each piece uses the smallest
+  of 1, 2, 3, 4, 6, 8, 12 or 16 nodes that is exact for its longest path. This can
+  be fewer than `quadrature_points`, which describes the direct kernel.
+- **Row tiles.** Large batches run in tiles whose keys and sums take at most
+  about 24 MiB.
 
-[The host](../include/metal_treeshap/quadrature.h) computes the table
-entries in FP64 from the packed covers. Parallel workers write directly
-into the segment buffer after the original bin boundaries. A root has
-no split, so its unused missing-branch field holds the table offset.
-Values 0 and 1 still select direct integration. This keeps the 32-byte
-element layout and the original kernel bindings.
-
-The cache is bounded to 128 MiB per compiled model and at most 13 distinct
-features per path. Private storage also needs a temporary upload buffer.
-The host skips paths with cover products at or below $10^{-26}$, unsafe
-leaf scaling or insufficient space. Models compiled for the other reducers
-skip table construction entirely. Banks of at most four rows integrate
-directly because there is little reuse across rows.
+The host falls back to direct integration if the paths share no prefixes, if a
+path has more than 32 splits above its last fused subtree before merging repeated
+features, or if the tables would not fit in FP32 or in a Metal buffer. Models
+compiled for the other accumulation modes skip this step.
 
 ### Direct integration
 
-One lane handles each feature. At each node $t$ the lanes compute the full
+The other accumulation modes, and atomic mode without a tree program, integrate
+each path separately. One lane handles each feature. At each node $t$ the lanes compute the full
 product once and share it. The lane for $i$ multiplies by the ratio of
 $o_i-z_i$ to its own factor. For a missed split this ratio simplifies to
 $-1/(1-t)$, which avoids division by a zero cover. When both $z_i$ and $o_i$
@@ -148,13 +162,14 @@ model). The current 32-lane layout supports up to 31 distinct features per path.
 Each element's contribution `phi` then has to reach the output row. That's where the
 three **accumulation modes** differ:
 
-- **atomic** (default): a plain `atomic_float` add per non-root element. Fastest;
-  float addition order varies with scheduling, so reruns differ at ~1e-6.
+- **atomic** (default): a plain `atomic_float` add per split in the fused tree
+  program, or per non-root element in the other kernels. Fastest; float addition order varies with scheduling, so reruns differ at ~1e-6.
 - **deterministic**: every element owns a canonical scratch slot; a two-stage Kahan
   reduction (fixed 256-slot chunks, then a fixed-order combine per output cell) sums
   them with a shape that depends only on the model — **bit-identical output** across
   runs, threadgroup sizes, and row-tile sizes, plus better accuracy than plain fp32
-  addition. Scratch is tiled under a configurable budget. Costs ~1.8× atomic.
+  addition. Scratch is tiled under a configurable budget. It cannot use the fused
+  tree program and took 35 to 45 times as long as atomic quadrature on larger models.
 - **simdgroup**: pre-aggregates matching output keys within the SIMD-group before one
   atomic per key. Kept as an experiment for other GPU/model shapes.
 
@@ -169,9 +184,9 @@ them across calls. Design points worth knowing:
 
 - **Zero-copy I/O**: page-aligned inputs and outputs are wrapped with `bytesNoCopy`;
   the Python layer allocates the result page-aligned so the GPU writes NumPy-owned
-  memory directly. The GPU normally fills the zeros and bias. For atomic
-  quadrature outputs of at most 16 KiB, a host fill avoids a separate GPU
-  dispatch and barrier.
+  memory directly. The GPU normally fills the zeros and bias. For small atomic
+  quadrature batches the CPU reads the input and writes the output itself, which
+  avoids separate GPU dispatches and barriers.
 - **Lazy deterministic metadata**: the deterministic plan and its buffers build on
   first deterministic use, so the default atomic path never pays for them.
 - **No-throw encoding window**: all validation and allocation happens before a
@@ -197,6 +212,10 @@ CI checks the implementation at four levels.
 4. **Quadrature checks** (`tests/test_quadrature.py`) compare against exhaustive
    coalition enumeration, test every order boundary with a known analytic result,
    and check that paths packed together have independent products.
+   `tests/test_tree_program.cpp` interprets compiled tree programs on the CPU and
+   `tests/test_metal_host.cpp` runs them on the GPU. Both compare random forests
+   with the CPU reference, including missing and infinite values, zero covers,
+   incomplete trees and row counts around every block and tile size.
 
 The CPU reference (`reference/reference_shap.h`) implements the original path
 weight recurrence. It serves as a separate check on the quadrature formula.

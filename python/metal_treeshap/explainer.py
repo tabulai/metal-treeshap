@@ -255,6 +255,8 @@ class MetalTreeExplainer:
         The default ``algorithm="quadrature"`` uses adaptive Gauss–Legendre
         quadrature. Set ``algorithm="treeshap"`` for the original path weights.
         Omit ``rows_per_simdgroup`` to select the row count from the model shape.
+        It and ``threads_per_threadgroup`` have no effect on atomic quadrature of
+        tree models, which uses its own layout.
         """
         if int(num_groups) <= 0 or int(num_features) <= 0:
             raise ValueError("num_groups and num_features must be positive")
